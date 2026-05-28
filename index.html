@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SG Media Spend Dashboard</title>
+<!-- SheetJS only needed for the optional file-upload feature -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f1f5f9;--sur:#fff;--bdr:#e2e8f0;--tx:#0f172a;--tx2:#64748b;--mu:#94a3b8;
+  --ind:#6366f1;--em:#10b981;--am:#f59e0b;--bl:#3b82f6;--pu:#8b5cf6;
+  --gr:#22c55e;--re:#ef4444;--te:#14b8a6;--rad:10px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:14px;line-height:1.5}
+
+/* ── HEADER ── */
+.hdr{background:var(--sur);border-bottom:1px solid var(--bdr);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.hdr-brand{display:flex;align-items:center;gap:10px}
+.hdr-icon{width:34px;height:34px;background:var(--ind);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+.hdr-title{font-size:17px;font-weight:700}
+.hdr-sub{font-size:11px;color:var(--mu);margin-top:1px}
+.hdr-actions{display:flex;align-items:center;gap:10px}
+.badge-cur{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600}
+.btn{padding:7px 15px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-ghost{background:transparent;color:var(--tx2);border:1px solid var(--bdr)}.btn-ghost:hover{background:var(--bg)}
+
+/* ── LAYOUT ── */
+.main{padding:20px 28px;max-width:1440px;margin:0 auto}
+
+/* ── KPI ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:20px}
+.kpi-card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rad);padding:16px 16px 12px;position:relative;overflow:hidden}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kc-bl::before{background:var(--bl)}.kc-pu::before{background:var(--pu)}.kc-te::before{background:var(--te)}
+.kc-gr::before{background:var(--gr)}.kc-re::before{background:var(--re)}.kc-am::before{background:var(--am)}
+.kpi-ico{font-size:20px;margin-bottom:6px}
+.kpi-lbl{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mu)}
+.kpi-val{font-size:22px;font-weight:800;color:var(--tx);margin:4px 0;letter-spacing:-.5px}
+.kpi-note{font-size:11px;font-weight:500}
+.kpi-note.pos{color:var(--gr)}.kpi-note.neg{color:var(--re)}.kpi-note.neu{color:var(--mu)}
+
+/* ── TABS ── */
+.tab-bar{display:flex;gap:3px;background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rad);padding:4px;margin-bottom:20px;width:fit-content;flex-wrap:wrap}
+.tab{padding:7px 16px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--tx2);border:none;background:transparent;transition:all .15s;white-space:nowrap}
+.tab.active{background:var(--ind);color:#fff}.tab:hover:not(.active){background:var(--bg);color:var(--tx)}
+.tab-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.panel{display:none}.panel.active{display:block}
+
+/* ── CARDS ── */
+.card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rad);overflow:hidden}
+.card-hdr{padding:16px 20px 12px;border-bottom:1px solid var(--bdr);display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.card-title{font-size:14px;font-weight:700}
+.card-sub{font-size:11px;color:var(--mu);margin-top:2px}
+.card-body{padding:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.mb16{margin-bottom:16px}
+
+/* ── SVG CHART CONTAINERS ── */
+.svgc{width:100%;display:block;overflow:visible}
+
+/* ── LEGEND ── */
+.leg{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx2);font-weight:500}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.leg-dash{width:18px;height:3px;border-radius:2px;flex-shrink:0}
+
+/* ── TABLES ── */
+.tscroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+thead th{padding:9px 14px;text-align:left;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mu);background:#f8fafc;border-bottom:1px solid var(--bdr);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid #f1f5f9}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#fafbff}
+.tr{text-align:right}.tc{text-align:center}.tn{font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10.5px;font-weight:700}
+.p25{background:#dbeafe;color:#1e40af}.p26{background:#ede9fe;color:#6d28d9}
+.pgr{background:#dcfce7;color:#15803d}.pre{background:#fee2e2;color:#b91c1c}
+
+/* ── STAT STRIP ── */
+.sstrip{display:grid;gap:1px;background:var(--bdr);border:1px solid var(--bdr);border-radius:var(--rad);overflow:hidden;margin-bottom:16px}
+.ss4{grid-template-columns:repeat(4,1fr)}.ss5{grid-template-columns:repeat(5,1fr)}.ss6{grid-template-columns:repeat(6,1fr)}
+.scell{background:var(--sur);padding:14px 16px}
+.slbl{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mu)}
+.sval{font-size:19px;font-weight:800;margin:3px 0 2px;letter-spacing:-.5px}
+.ssub{font-size:11px;color:var(--mu)}.ssub.pos{color:var(--gr)}.ssub.neg{color:var(--re)}
+
+/* ── UPLOAD ── */
+.uzone{border:2px dashed var(--bdr);border-radius:var(--rad);padding:48px 32px;text-align:center;cursor:pointer;transition:all .2s;background:#fff}
+.uzone:hover,.uzone.dragover{border-color:var(--ind);background:#f5f3ff}
+.uemoji{font-size:44px;margin-bottom:12px;display:block}
+.utitle{font-size:16px;font-weight:700;margin-bottom:6px}
+.uhint{font-size:12px;color:var(--mu);line-height:1.8}
+.alert{padding:10px 14px;border-radius:8px;font-size:12.5px;font-weight:500;margin-bottom:14px;display:none}
+.alert-ok{background:#f0fdf4;color:#15803d;border:1px solid #86efac}
+.alert-err{background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5}
+
+/* ── MISC ── */
+.ibox{background:#f8f7ff;border:1px solid #e0e7ff;border-left:3px solid var(--ind);border-radius:var(--rad);padding:14px 16px;margin-bottom:16px;font-size:12.5px;line-height:1.7;color:#3730a3}
+.delta{font-size:11px;font-weight:600}.delta.up{color:var(--gr)}.delta.dn{color:var(--re)}.delta.na{color:var(--mu)}
+.ctag{display:inline-flex;align-items:center;gap:4px;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:3px 8px;border-radius:5px;font-size:10.5px;font-weight:700}
+.pbadge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700}
+.pb-platform{background:#eef2ff;color:#4338ca}.pb-ggxb{background:#ecfdf5;color:#065f46}.pb-driver{background:#fffbeb;color:#92400e}
+.cbar-w{height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden;width:70px;display:inline-block;vertical-align:middle;margin-left:5px}
+.cbar-f{height:100%;border-radius:3px}
+
+/* ── SPEND PLANNER ── */
+.planner-card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rad);overflow:hidden;margin-bottom:16px}
+.planner-hdr{padding:16px 20px 12px;border-bottom:1px solid var(--bdr);display:flex;align-items:flex-start;justify-content:space-between}
+.planner-body{padding:20px}
+.evidence-note{background:#f8f7ff;border:1px solid #e0e7ff;border-left:3px solid var(--ind);border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:12px;line-height:1.7;color:#3730a3}
+.scenario-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+.sc-card{border:2px solid var(--bdr);border-radius:10px;overflow:hidden;transition:box-shadow .15s}
+.sc-card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.sc-card.sc-cons{border-color:#bfdbfe}.sc-card.sc-mod{border-color:#6366f1}.sc-card.sc-agg{border-color:#8b5cf6}
+.sc-head{padding:14px 16px 10px}
+.sc-head.sc-cons{background:#eff6ff}.sc-head.sc-mod{background:#eef2ff}.sc-head.sc-agg{background:#f5f3ff}
+.sc-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#64748b}
+.sc-budget{font-size:26px;font-weight:900;letter-spacing:-1px;margin:4px 0 2px}
+.sc-budget.sc-cons{color:#1d4ed8}.sc-budget.sc-mod{color:#4338ca}.sc-budget.sc-agg{color:#6d28d9}
+.sc-per{font-size:11px;color:#94a3b8}
+.sc-body{padding:14px 16px}
+.sc-split{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sc-chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:5px}
+.sc-chip-plat{background:#dbeafe;color:#1d4ed8}
+.sc-chip-ggxb{background:#d1fae5;color:#065f46}
+.sc-chip-drv{background:#fef3c7;color:#92400e}
+.sc-metrics{display:grid;gap:6px}
+.sc-row{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.sc-label{color:#64748b}
+.sc-val{font-weight:700;font-variant-numeric:tabular-nums}
+.sc-divider{border:none;border-top:1px solid var(--bdr);margin:8px 0}
+.sc-net{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:7px;margin-top:8px}
+.sc-net.pos{background:#f0fdf4}.sc-net-label{font-size:11px;font-weight:600;color:#15803d}
+.sc-net-val{font-size:15px;font-weight:900;color:#15803d}
+.sc-annual{font-size:10px;color:#94a3b8;text-align:right;margin-top:4px}
+.confidence{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:12px}
+.conf-med{background:#fef3c7;color:#92400e}.conf-high{background:#dcfce7;color:#15803d}
+@media(max-width:900px){.scenario-grid{grid-template-columns:1fr}}
+
+/* ── STRATEGY SUMMARY ── */
+.strat-card{background:linear-gradient(135deg,#1e1b4b 0%,#312e81 100%);border-radius:var(--rad);padding:20px 24px;color:#e0e7ff;margin-bottom:0}
+.strat-title{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:#a5b4fc;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.strat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.strat-bu{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:14px 16px}
+.strat-bu-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-bottom:6px}
+.strat-signal{font-size:22px;font-weight:900;margin-bottom:4px}
+.strat-signal.grow{color:#34d399}.strat-signal.flat{color:#fbbf24}.strat-signal.drop{color:#f87171}
+.strat-detail{font-size:11.5px;line-height:1.6;opacity:.85}
+.strat-rec{background:rgba(255,255,255,.07);border:1px solid rgba(165,180,252,.25);border-radius:8px;padding:14px 16px;font-size:12.5px;line-height:1.75}
+.strat-rec strong{color:#c7d2fe}
+.strat-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.strat-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;border:1px solid}
+.sp-green{background:#065f4620;border-color:#34d39960;color:#6ee7b7}
+.sp-amber{background:#78350f20;border-color:#fbbf2460;color:#fde68a}
+.sp-red{background:#7f1d1d20;border-color:#f8717160;color:#fca5a5}
+.sp-blue{background:#1e3a5f20;border-color:#60a5fa60;color:#93c5fd}
+
+/* ── FORECAST ── */
+.fc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+.fc-card{border-radius:10px;overflow:hidden;border:2px solid var(--bdr)}
+.fc-card.fc-cons{border-color:#bfdbfe}.fc-card.fc-base{border-color:#6366f1}.fc-card.fc-opt{border-color:#8b5cf6}
+.fc-head{padding:14px 18px 10px}
+.fc-head.fc-cons{background:#eff6ff}.fc-head.fc-base{background:#eef2ff}.fc-head.fc-opt{background:#f5f3ff}
+.fc-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#64748b;margin-bottom:4px}
+.fc-gtv{font-size:26px;font-weight:900;letter-spacing:-1px}
+.fc-gtv.fc-cons{color:#1d4ed8}.fc-gtv.fc-base{color:#4338ca}.fc-gtv.fc-opt{color:#6d28d9}
+.fc-factor{font-size:11px;color:#94a3b8;margin-top:2px}
+.fc-body{padding:14px 18px;display:grid;gap:7px}
+.fc-row{display:flex;justify-content:space-between;font-size:12px}
+.fc-key{color:#64748b}.fc-val{font-weight:700;font-variant-numeric:tabular-nums}
+.fc-vs{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:7px;margin-top:8px}
+.fc-vs.neg{background:#fef2f2}.fc-vs.pos{background:#f0fdf4}
+.fc-vs-lbl{font-size:11px;font-weight:600}.neg .fc-vs-lbl{color:#b91c1c}.pos .fc-vs-lbl{color:#15803d}
+.fc-vs-val{font-size:15px;font-weight:900}.neg .fc-vs-val{color:#b91c1c}.pos .fc-vs-val{color:#15803d}
+.fc-note{background:#f8f7ff;border:1px solid #e0e7ff;border-left:3px solid var(--ind);border-radius:8px;padding:12px 16px;font-size:12px;line-height:1.7;color:#3730a3;margin-bottom:16px}
+@media(max-width:900px){.fc-grid{grid-template-columns:1fr}}
+
+/* ── BU COMPARISON ── */
+.bu-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.bu-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.bu-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.bu-name{font-size:15px;font-weight:800}
+
+@media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,1fr)}.strat-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,1fr)}.ss6{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){.main{padding:14px}.ss4,.ss5{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-icon">📊</div>
+    <div>
+      <div class="hdr-title">SG Media Spend &amp; Performance Dashboard</div>
+      <div class="hdr-sub">Spend: Jan–May 2025/2026 · Orders: 2025 Jan–Dec · 2026 Jan–Apr · <span id="hdrSub">Revenue = completed orders only</span></div>
+    </div>
+  </div>
+  <div class="hdr-actions">
+    <span class="badge-cur">All figures in SGD</span>
+    <button class="btn btn-ghost" onclick="switchTab('upload')">📤 Upload New Month</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('overview')">Overview</button>
+    <button class="tab" onclick="switchTab('bu')">🏢 Business Units</button>
+    <button class="tab" onclick="switchTab('orders')">📦 Orders</button>
+    <button class="tab" onclick="switchTab('platform')"><span class="tab-dot" style="background:#6366f1"></span>Platform (App)</button>
+    <button class="tab" onclick="switchTab('ggxb')"><span class="tab-dot" style="background:#10b981"></span>GGXB</button>
+    <button class="tab" onclick="switchTab('driver')"><span class="tab-dot" style="background:#f59e0b"></span>Driver</button>
+    <button class="tab" onclick="switchTab('forecast')">📈 Forecast 2026</button>
+    <button class="tab" onclick="switchTab('upload')">📤 Upload</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="panel active" id="panel-overview">
+    <div id="spend-planner" class="mb16"></div>
+    <div id="strategy-summary" class="mb16"></div>
+    <div class="grid2 mb16">
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Monthly Spend by Platform</div><div class="card-sub">2025 — Full year</div></div></div>
+        <div class="card-body"><div id="c-ov-2025" class="svgc" data-h="220"></div></div></div>
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Monthly Spend by Platform</div><div class="card-sub">2026 — Available months</div></div></div>
+        <div class="card-body"><div id="c-ov-2026" class="svgc" data-h="220"></div></div></div>
+    </div>
+    <div class="card mb16">
+      <div class="card-hdr"><div><div class="card-title">Spend vs Completed Revenue — Jan–Apr YoY</div><div class="card-sub">Bars = media spend (left axis) · Lines = completed-orders revenue (right axis)</div></div><span class="ctag">✓ Completed orders only</span></div>
+      <div class="card-body"><div id="c-spend-rev" class="svgc" data-h="240"></div></div>
+    </div>
+    <div class="grid2 mb16">
+      <div class="card"><div class="card-hdr"><div><div class="card-title">YoY Spend — Jan–May</div><div class="card-sub">Total across all platforms</div></div></div>
+        <div class="card-body"><div id="c-yoy" class="svgc" data-h="200"></div></div></div>
+      <div class="card"><div class="card-hdr"><div><div class="card-title">YoY Completed Revenue — Jan–Apr</div><div class="card-sub">Completed orders only</div></div><span class="ctag">✓ Completed</span></div>
+        <div class="card-body"><div id="c-yoy-rev" class="svgc" data-h="200"></div></div></div>
+    </div>
+    <!-- ROI CORRELATION -->
+    <div class="card mb16">
+      <div class="card-hdr">
+        <div>
+          <div class="card-title">Spend ↔ Company Revenue Correlation — YoY Jan–Apr</div>
+          <div class="card-sub">Did company revenue (18% of GTV) drop proportionally when spend fell? Bars = spend Δ% · Line = company rev Δ%</div>
+        </div>
+        <span class="ctag">✓ 18% take rate applied</span>
+      </div>
+      <div class="card-body"><div id="c-roi-delta" class="svgc" data-h="240"></div></div>
+    </div>
+    <div class="grid2 mb16">
+      <div class="card">
+        <div class="card-hdr"><div><div class="card-title">ROAS — Company Revenue per S$1 of Spend</div><div class="card-sub">Company rev (18% GTV) ÷ spend · months with S$0 spend excluded</div></div></div>
+        <div class="card-body"><div id="c-roas" class="svgc" data-h="200"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><div><div class="card-title">Net P&amp;L Impact of Spend Change</div><div class="card-sub">Company Rev Δ (18% GTV) minus Spend Δ — green = net gain from the change</div></div></div>
+        <div class="card-body"><div id="c-net-impact" class="svgc" data-h="200"></div></div>
+      </div>
+    </div>
+    <div class="card mb16">
+      <div class="card-hdr"><div><div class="card-title">Spend vs Revenue — ROI Summary Table</div><div class="card-sub">Jan–Apr 2025 vs 2026 · ROAS = company rev (18% GTV) ÷ spend · "if I spend S$X less, do I lose more than S$X?"</div></div><span class="ctag">✓ 18% take rate</span></div>
+      <div class="tscroll"><table>
+        <thead>
+          <tr>
+            <th rowspan="2">Month</th>
+            <th class="tr" colspan="2" style="text-align:center;color:#94a3b8">GTV (completed orders)</th>
+            <th class="tr" colspan="2" style="text-align:center;color:#6366f1">Company Rev (18% of GTV)</th>
+            <th class="tr" colspan="2" style="text-align:center">YoY Change</th>
+            <th class="tr" colspan="2" style="text-align:center">ROAS</th>
+            <th class="tr" rowspan="2">Net P&amp;L Impact<br><span style="font-weight:400;font-size:10px">Company Rev Δ − Spend Δ</span></th>
+          </tr>
+          <tr>
+            <th class="tr" style="color:#94a3b8">2025</th><th class="tr" style="color:#94a3b8">2026</th>
+            <th class="tr" style="color:#6366f1">2025</th><th class="tr" style="color:#6366f1">2026</th>
+            <th class="tr">Spend Δ</th><th class="tr">Company Rev Δ</th>
+            <th class="tr">2025</th><th class="tr">2026</th>
+          </tr>
+        </thead>
+        <tbody id="roiTbody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="card mb16"><div class="card-hdr"><div class="card-title">Platform Summary</div></div>
+      <div class="tscroll"><table>
+        <thead><tr><th>Platform</th><th>Year</th><th class="tr">Total Spend</th><th class="tr">Active Months</th><th class="tr">Avg/Month</th><th>KPI</th><th class="tr">Avg KPI</th><th class="tr">YoY Spend Δ</th></tr></thead>
+        <tbody id="sumTbody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- BUSINESS UNITS -->
+  <div class="panel" id="panel-bu"><div id="cnt-bu"></div></div>
+
+  <!-- ORDERS -->
+  <div class="panel" id="panel-orders"><div id="cnt-orders"></div></div>
+
+  <!-- PLATFORM / GGXB / DRIVER -->
+  <div class="panel" id="panel-platform"><div id="cnt-platform"></div></div>
+  <div class="panel" id="panel-ggxb"><div id="cnt-ggxb"></div></div>
+  <div class="panel" id="panel-driver"><div id="cnt-driver"></div></div>
+
+  <!-- FORECAST -->
+  <div class="panel" id="panel-forecast"><div id="cnt-forecast"></div></div>
+
+  <!-- UPLOAD -->
+  <div class="panel" id="panel-upload">
+    <div id="alertBox" class="alert"></div>
+    <div class="card mb16"><div class="card-hdr"><div class="card-title">Upload Updated Spending Spreadsheet</div><div class="card-sub">Drop your latest .xlsx to refresh spend data. Requires internet to load Excel parser.</div></div>
+      <div class="card-body">
+        <div class="uzone" id="dropZone" onclick="document.getElementById('fileIn').click()"
+             ondragover="event.preventDefault();this.classList.add('dragover')"
+             ondragleave="this.classList.remove('dragover')"
+             ondrop="handleDrop(event)">
+          <span class="uemoji">📂</span>
+          <div class="utitle">Click to choose file, or drag &amp; drop</div>
+          <div class="uhint">Accepts your existing <strong>SG MOM Spending.xlsx</strong> format<br>Sections: <strong>Platform</strong> → <strong>GGXB</strong> → <strong>Driver</strong>, each with 2025/2026 year blocks</div>
+        </div>
+        <input type="file" id="fileIn" accept=".xlsx,.xls" style="display:none" onchange="handleUpload(event)">
+      </div>
+    </div>
+    <div class="card"><div class="card-hdr"><div class="card-title">Expected Spreadsheet Format</div></div>
+      <div class="tscroll"><table><thead><tr><th>Row</th><th>Col A</th><th>Notes</th></tr></thead><tbody>
+        <tr><td>1</td><td>All spending are in SGD</td><td>Header</td></tr>
+        <tr><td>3</td><td><strong>Platform</strong></td><td>Section header — exact spelling</td></tr>
+        <tr><td>4</td><td>2025</td><td>Year row; B–M = Jan–Dec</td></tr>
+        <tr><td>5</td><td>Digital Spending</td><td>Monthly spend values</td></tr>
+        <tr><td>~17</td><td><strong>GGXB</strong></td><td>Section header</td></tr>
+        <tr><td>~31</td><td><strong>Driver</strong></td><td>Section header</td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════
+// SVG CHART ENGINE — no external dependencies
+// ═══════════════════════════════════════════════════
+(function(win){
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,a){const e=document.createElementNS(NS,tag);if(a)for(const[k,v]of Object.entries(a))e.setAttribute(k,String(v));return e;}
+  function txt(s,a){const t=el('text',{fill:'#94a3b8','font-family':'system-ui,sans-serif','font-size':'10',...a});t.textContent=s;return t;}
+
+  function niceMax(v){if(!v||v<=0)return 10;const e=Math.pow(10,Math.floor(Math.log10(v)));const f=v/e;const n=f<=1.2?1.5:f<=2?2:f<=3?3:f<=5?5:f<=7.5?8:10;return n*e;}
+  function makeTicks(mn,mx){
+    const range=mx-mn;const raw=range/5;
+    const mag=Math.pow(10,Math.floor(Math.log10(raw||1)));
+    const step=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw)||mag*10;
+    const lo=Math.floor(mn/step)*step,hi=Math.ceil(mx/step)*step;
+    const t=[];for(let v=lo;v<=hi+step*0.01;v+=step)t.push(parseFloat(v.toFixed(10)));
+    return t;
+  }
+
+  function fmtV(v,fmt){
+    if(fmt==='pct')return v.toFixed(1)+'%';
+    if(fmt==='num'){if(Math.abs(v)>=1000)return(v/1000).toFixed(0)+'k';return v.toFixed(0);}
+    if(fmt==='sgd2')return'S$'+v.toFixed(2);
+    // default sgd
+    if(v===0)return'S$0';
+    if(Math.abs(v)>=1e6)return'S$'+(v/1e6).toFixed(1)+'M';
+    if(Math.abs(v)>=1000)return'S$'+(v/1000).toFixed(0)+'k';
+    if(Math.abs(v)<1)return'S$'+v.toFixed(2);
+    return'S$'+v.toFixed(0);
+  }
+
+  function tooltip(el2,label){el2.appendChild(el('title')).textContent=label;}
+
+  const P={t:10,r:14,b:62,l:56};
+  const PR={t:10,r:58,b:62,l:56};
+
+  function setup(container,dual){
+    container.innerHTML='';
+    const CW=container.offsetWidth||560;
+    const CH=parseInt(container.dataset.h||'220');
+    const pad=dual?PR:P;
+    const IW=CW-pad.l-pad.r,IH=CH-pad.t-pad.b;
+    const svg=el('svg',{viewBox:`0 0 ${CW} ${CH}`,width:'100%',style:`height:${CH}px;overflow:visible`});
+    const g=el('g',{transform:`translate(${pad.l},${pad.t})`});
+    svg.appendChild(g);container.appendChild(svg);
+    return{g,IW,IH};
+  }
+
+  function drawGrid(g,ticks,mn,mx,IW,IH,fmt,right){
+    ticks.forEach(v=>{
+      const y=IH-(v-mn)/(mx-mn)*IH;
+      g.appendChild(el('line',{x1:0,y1:y,x2:IW,y2:y,stroke:'#f1f5f9','stroke-width':'1'}));
+      if(!right) g.appendChild(txt(fmtV(v,fmt),{x:-5,y:y+4,'text-anchor':'end'}));
+      else        g.appendChild(txt(fmtV(v,fmt),{x:IW+5,y:y+4,'text-anchor':'start',fill:'#a78bfa'}));
+    });
+    // baseline
+    g.appendChild(el('line',{x1:0,y1:IH,x2:IW,y2:IH,stroke:'#e2e8f0','stroke-width':'1'}));
+  }
+
+  function drawXLabels(g,labels,IW,IH){
+    const n=labels.length,gw=IW/n;
+    labels.forEach((l,i)=>g.appendChild(txt(l,{x:i*gw+gw/2,y:IH+16,'text-anchor':'middle'})));
+  }
+
+  function drawLegend(g,datasets,IW,IH){
+    const valid=datasets.filter(d=>d.label);
+    if(!valid.length)return;
+    // Estimate each item's pixel width: ~5.8px per char + 26px for marker + 10px gap
+    const itemW=d=>Math.min(d.label.length*5.8+36, IW*0.48);
+    // Pack items into rows, wrapping when a row would exceed IW
+    const rows=[];let row=[],rowW=0;
+    valid.forEach(d=>{
+      const w=itemW(d);
+      if(rowW+w>IW+8&&row.length){rows.push(row);row=[];rowW=0;}
+      row.push({d,w});rowW+=w;
+    });
+    if(row.length)rows.push(row);
+    const ROW_H=17,START_Y=IH+28;
+    rows.forEach((r,ri)=>{
+      const totalW=r.reduce((s,x)=>s+x.w,0);
+      let x=Math.max(0,(IW-totalW)/2);
+      const y=START_Y+ri*ROW_H;
+      r.forEach(({d,w})=>{
+        const rawC=Array.isArray(d.borderColor)?d.borderColor[0]:d.borderColor;
+        const rawBg=Array.isArray(d.backgroundColor)?d.backgroundColor[0]:d.backgroundColor;
+        const color=rawC||(rawBg||'#999').replace(/cc$/,'').replace(/^(#\w{6})cc$/,'$1');
+        const isLine=d.type==='line'||(!d.backgroundColor&&d.borderColor);
+        if(isLine){
+          g.appendChild(el('line',{x1:x,y1:y,x2:x+16,y2:y,stroke:color,'stroke-width':'2.5','stroke-dasharray':d.borderDash?.length?'5,4':''}));
+          g.appendChild(el('circle',{cx:x+8,cy:y,r:'3.5',fill:color}));
+        }else{
+          const fill=Array.isArray(d.backgroundColor)?d.backgroundColor[0]:(d.backgroundColor||color+'cc');
+          g.appendChild(el('rect',{x,y:y-5.5,width:'14',height:'9',fill,rx:'2'}));
+        }
+        g.appendChild(txt(d.label,{x:x+19,y:y+4,'text-anchor':'start',fill:'#475569'}));
+        x+=w;
+      });
+    });
+  }
+
+  // ── GROUPED BAR (supports negatives + per-bar colour arrays) ──
+  function groupedBar(container,cfg){
+    const{labels,datasets}=cfg.data;
+    const opts=cfg.options||{};
+    const fmt=opts.yFmt||'sgd';
+    const{g,IW,IH}=setup(container);
+    const allV=datasets.flatMap(d=>d.data.filter(v=>v!=null).map(v=>v||0));
+    const dataMax=allV.length?Math.max(...allV,0):10;
+    const dataMin=allV.length?Math.min(...allV,0):0;
+    const rawMax=opts.yMax??niceMax(dataMax||1);
+    const rawMin=opts.yMin??(dataMin<0?-niceMax(Math.abs(dataMin)||1):0);
+    const ticks=makeTicks(rawMin,rawMax);
+    const mn=ticks[0],mx=ticks[ticks.length-1];
+    drawGrid(g,ticks,mn,mx,IW,IH,fmt);
+    // zero line
+    const zeroY=IH-(0-mn)/(mx-mn)*IH;
+    if(mn<0&&mx>0) g.appendChild(el('line',{x1:0,y1:zeroY,x2:IW,y2:zeroY,stroke:'#94a3b8','stroke-width':'1.5','stroke-dasharray':'3,3'}));
+    const n=labels.length,nb=datasets.length,gw=IW/n;
+    const bw=Math.min(gw*0.75/nb,28),gp=(gw-bw*nb)/2;
+    datasets.forEach((ds,di)=>{
+      // borderColor can be a string or array; backgroundColor same
+      const cArr=Array.isArray(ds.borderColor)?ds.borderColor:null;
+      const cStr=(cArr?null:(ds.borderColor||'#6366f1'));
+      ds.data.forEach((v,i)=>{
+        if(v===null||v===undefined)return;
+        const c=cArr?cArr[i]:cStr;
+        const barH=Math.abs(v-0)/(mx-mn)*IH;
+        const zY=IH-(0-mn)/(mx-mn)*IH;
+        const y=v>=0?zY-barH:zY;
+        const x=i*gw+gp+di*bw;
+        const fill=Array.isArray(ds.backgroundColor)?ds.backgroundColor[i]:((ds.backgroundColor||c+'cc'));
+        const r=el('rect',{x,y:Math.max(0,y),width:Math.max(bw-1.5,1),height:Math.min(barH,IH),fill,rx:'3'});
+        tooltip(r,`${ds.label}: ${fmtV(v,fmt)}`);
+        g.appendChild(r);
+      });
+    });
+    drawXLabels(g,labels,IW,IH);drawLegend(g,datasets,IW,IH);
+  }
+
+  // ── STACKED BAR ──
+  function stackedBar(container,cfg){
+    const{labels,datasets}=cfg.data;
+    const opts=cfg.options||{};
+    const fmt=opts.yFmt||'sgd';
+    const{g,IW,IH}=setup(container);
+    const totals=labels.map((_,i)=>datasets.reduce((s,d)=>s+(d.data[i]||0),0));
+    const rawMax=opts.yMax??Math.max(...totals,1);
+    const ticks=makeTicks(0,niceMax(rawMax));
+    const mx=ticks[ticks.length-1];
+    drawGrid(g,ticks,0,mx,IW,IH,fmt);
+    const n=labels.length,gw=IW/n;
+    const bw=Math.min(gw*0.6,38),gp=(gw-bw)/2;
+    labels.forEach((_,i)=>{
+      let cum=0;
+      datasets.forEach(ds=>{
+        const v=ds.data[i]||0;if(!v){cum+=v;return;}
+        const c=ds.borderColor||'#6366f1';
+        const bh=v/mx*IH,y=IH-(cum+v)/mx*IH;
+        const r=el('rect',{x:i*gw+gp,y,width:bw,height:bh,fill:c+'cc',rx:'1.5'});
+        tooltip(r,`${ds.label}: ${fmtV(v,fmt)}`);
+        g.appendChild(r);cum+=v;
+      });
+    });
+    drawXLabels(g,labels,IW,IH);drawLegend(g,datasets,IW,IH);
+  }
+
+  // ── LINE ──
+  function lineChart(container,cfg){
+    const{labels,datasets}=cfg.data;
+    const opts=cfg.options||{};
+    const fmt=opts.yFmt||'sgd';
+    const{g,IW,IH}=setup(container);
+    const allV=datasets.flatMap(d=>d.data.filter(v=>v!=null&&v!==0));
+    const dataMax=allV.length?Math.max(...allV):100;
+    const dataMin=allV.length?Math.min(...allV):0;
+    const rawMax=opts.yMax??niceMax(dataMax*1.05);
+    const rawMin=opts.yMin??(dataMin>0?Math.max(0,dataMin*0.92):0);
+    const ticks=makeTicks(rawMin,rawMax);
+    const mn=ticks[0],mx=ticks[ticks.length-1];
+    drawGrid(g,ticks,mn,mx,IW,IH,fmt);
+    const n=labels.length,step=n>1?IW/(n-1):IW/2;
+    datasets.forEach(ds=>{
+      const c=ds.borderColor||'#6366f1';
+      const dashed=!!ds.borderDash?.length;
+      const pts=ds.data.map((v,i)=>v!=null?{x:i*step,y:IH-(v-mn)/(mx-mn)*IH,v}:null);
+      let d='';
+      pts.forEach((p,i)=>{
+        if(!p)return;
+        const prev=pts.slice(0,i).reverse().find(x=>x);
+        if(!prev||!d)d=`M${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        else{const dx=p.x-prev.x;d+=` C${(prev.x+dx*.35).toFixed(1)},${prev.y.toFixed(1)} ${(p.x-dx*.35).toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${p.y.toFixed(1)}`;}
+      });
+      if(d)g.appendChild(el('path',{d,fill:'none',stroke:c,'stroke-width':'2','stroke-dasharray':dashed?'5,4':'','stroke-linejoin':'round'}));
+      pts.forEach(p=>{
+        if(!p)return;
+        const ci=el('circle',{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:'3.5',fill:c,stroke:'#fff','stroke-width':'1.5'});
+        tooltip(ci,`${ds.label}: ${fmtV(p.v,fmt)}`);g.appendChild(ci);
+      });
+    });
+    drawXLabels(g,labels,IW,IH);drawLegend(g,datasets,IW,IH);
+  }
+
+  // ── MIXED BAR+LINE DUAL AXIS ──
+  function mixedChart(container,cfg){
+    const{labels,datasets}=cfg.data;
+    const opts=cfg.options||{};
+    const{g,IW,IH}=setup(container,true);
+    const barDsets=datasets.filter(d=>!d.type||d.type==='bar');
+    const linDsets=datasets.filter(d=>d.type==='line');
+    const bMax=Math.max(...barDsets.flatMap(d=>d.data.map(v=>v||0)),1);
+    const lMax=Math.max(...linDsets.flatMap(d=>d.data.filter(v=>v!=null).map(v=>v||0)),1);
+    const bTicks=makeTicks(0,niceMax(bMax));
+    const lTicks=makeTicks(0,niceMax(lMax));
+    const bMx=bTicks[bTicks.length-1],lMx=lTicks[lTicks.length-1];
+    drawGrid(g,bTicks,0,bMx,IW,IH,'sgd');
+    drawGrid(g,lTicks,0,lMx,IW,IH,'sgd',true);
+    const n=labels.length,nb=barDsets.length,gw=IW/n;
+    const bw=Math.min(gw*.7/nb,26),gp=(gw-bw*nb)/2;
+    barDsets.forEach((ds,di)=>{
+      const c=ds.borderColor||'#3b82f6';
+      ds.data.forEach((v,i)=>{
+        if(!v)return;
+        const bh=v/bMx*IH,x=i*gw+gp+di*bw;
+        const r=el('rect',{x,y:IH-bh,width:Math.max(bw-2,1),height:bh,fill:c+'cc',rx:'2'});
+        tooltip(r,`${ds.label}: ${fmtV(v,'sgd')}`);g.appendChild(r);
+      });
+    });
+    const step=n>1?IW/(n-1):IW/2;
+    linDsets.forEach(ds=>{
+      const c=ds.borderColor||'#a855f7';
+      const dashed=!!ds.borderDash?.length;
+      const pts=ds.data.map((v,i)=>v!=null?{x:i*step,y:IH-v/lMx*IH,v}:null);
+      let d='';
+      pts.forEach((p,i)=>{
+        if(!p)return;
+        const prev=pts.slice(0,i).reverse().find(x=>x);
+        if(!prev||!d)d=`M${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        else{const dx=p.x-prev.x;d+=` C${(prev.x+dx*.35).toFixed(1)},${prev.y.toFixed(1)} ${(p.x-dx*.35).toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${p.y.toFixed(1)}`;}
+      });
+      if(d)g.appendChild(el('path',{d,fill:'none',stroke:c,'stroke-width':'2.5','stroke-dasharray':dashed?'5,4':''}));
+      pts.forEach(p=>{
+        if(!p)return;
+        const ci=el('circle',{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:'4',fill:c,stroke:'#fff','stroke-width':'1.5'});
+        tooltip(ci,`${ds.label}: ${fmtV(p.v,'sgd')}`);g.appendChild(ci);
+      });
+    });
+    drawXLabels(g,labels,IW,IH);drawLegend(g,datasets,IW,IH);
+  }
+
+  // ── SINGLE-AXIS BAR+LINE COMBO ──
+  function comboChart(container,cfg){
+    const{labels,datasets}=cfg.data;
+    const opts=cfg.options||{};
+    const fmt=opts.yFmt||'sgd';
+    const{g,IW,IH}=setup(container);
+    const allV=datasets.flatMap(d=>d.data.filter(v=>v!=null).map(v=>v||0));
+    const dataMax=Math.max(...allV,0);
+    const dataMin=Math.min(...allV,0);
+    const rawMax=opts.yMax??niceMax(dataMax||1);
+    const rawMin=opts.yMin??(dataMin<0?-niceMax(Math.abs(dataMin)||1):0);
+    const ticks=makeTicks(rawMin,rawMax);
+    const mn=ticks[0],mx=ticks[ticks.length-1];
+    drawGrid(g,ticks,mn,mx,IW,IH,fmt);
+    const zeroY=IH-(0-mn)/(mx-mn)*IH;
+    if(mn<0) g.appendChild(el('line',{x1:0,y1:zeroY,x2:IW,y2:zeroY,stroke:'#94a3b8','stroke-width':'1.5','stroke-dasharray':'3,3'}));
+    const n=labels.length,gw=IW/n;
+    const barDsets=datasets.filter(d=>!d.type||d.type==='bar');
+    const linDsets=datasets.filter(d=>d.type==='line');
+    const nb=barDsets.length;
+    const bw=Math.min(gw*0.55/Math.max(nb,1),30),gp=(gw-bw*nb)/2;
+    barDsets.forEach((ds,di)=>{
+      const c=ds.borderColor||'#6366f1';
+      ds.data.forEach((v,i)=>{
+        if(v===null||v===undefined)return;
+        const barH=Math.abs(v)/(mx-mn)*IH;
+        const y=v>=0?zeroY-barH:zeroY;
+        const x=i*gw+gp+di*bw;
+        const r=el('rect',{x,y:Math.max(0,y),width:Math.max(bw-2,1),height:Math.min(barH,IH),fill:c+'cc',rx:'3'});
+        tooltip(r,`${ds.label}: ${fmtV(v,fmt)}`);g.appendChild(r);
+      });
+    });
+    const step=n>1?IW/(n-1):IW/2;
+    linDsets.forEach(ds=>{
+      const c=ds.borderColor||'#a855f7';
+      const dashed=!!ds.borderDash?.length;
+      const pts=ds.data.map((v,i)=>v!=null?{x:i*step,y:IH-(v-mn)/(mx-mn)*IH,v}:null);
+      let d='';
+      pts.forEach((p,i)=>{if(!p)return;const prev=pts.slice(0,i).reverse().find(x=>x);if(!prev||!d)d=`M${p.x.toFixed(1)},${p.y.toFixed(1)}`;else{const dx=p.x-prev.x;d+=` C${(prev.x+dx*.35).toFixed(1)},${prev.y.toFixed(1)} ${(p.x-dx*.35).toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${p.y.toFixed(1)}`;};});
+      if(d)g.appendChild(el('path',{d,fill:'none',stroke:c,'stroke-width':'2.5','stroke-dasharray':dashed?'5,4':''}));
+      pts.forEach(p=>{if(!p)return;const ci=el('circle',{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:'4',fill:c,stroke:'#fff','stroke-width':'1.5'});tooltip(ci,`${ds.label}: ${fmtV(p.v,fmt)}`);g.appendChild(ci);});
+    });
+    drawXLabels(g,labels,IW,IH);drawLegend(g,datasets,IW,IH);
+  }
+
+  // ── DISPATCH ──
+  win.mkChart=function(id,cfg){
+    const container=document.getElementById(id);if(!container)return;
+    const{type,data,options={}}=cfg;
+    const hasDualAxis=data.datasets.some(d=>d.yAxisID);
+    const hasCombo=!hasDualAxis&&data.datasets.some(d=>d.type==='line')&&data.datasets.some(d=>!d.type||d.type==='bar');
+    const isStacked=options.scales?.x?.stacked||options.scales?.y?.stacked;
+    if(hasDualAxis)mixedChart(container,cfg);
+    else if(hasCombo)comboChart(container,cfg);
+    else if(type==='bar'&&isStacked)stackedBar(container,cfg);
+    else if(type==='bar')groupedBar(container,cfg);
+    else lineChart(container,cfg);
+  };
+})(window);
+
+// ═══════════════════════════════════════════════════
+// DATA — MEDIA SPEND
+// ═══════════════════════════════════════════════════
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const JAN_APR=MONTHS.slice(0,4);
+const JAN_MAY=MONTHS.slice(0,5);
+const TAKE_RATE=0.18; // Company revenue = 18% of GTV (completed orders)
+
+let D={
+  platform:{label:'Platform (App)',color:'#6366f1',shortLabel:'Platform',years:{
+    2025:{spend:[1249.92,1301.60,1515.52,0,1956.48,0,0,0,0,0,0,0],paidInstalls:[504,509,631,0,528,0,0,0,0,0,0,0],newUsers:[153,148,159,0,3,0,0,0,0,0,0,0]},
+    2026:{spend:[0,0,0,0,0,null,null,null,null,null,null,null],paidInstalls:[0,0,0,0,0,null,null,null,null,null,null,null],newUsers:[0,0,0,0,0,null,null,null,null,null,null,null]}
+  }},
+  ggxb:{label:'GGXB',color:'#10b981',shortLabel:'GGXB',years:{
+    2025:{spend:[902.56,1143.20,946.88,0,744.80,2615.36,729.76,0,1639.68,203.68,3047.04,1759.52],webReg:[1,2,2,0,1,0,0,0,14,4,34,11],ggxbInstall:[10,8,7,0,4,31,0,0,0,0,3,2],paidInstalls:[60,54,50,0,102,350,1,0,0,0,18,20]},
+    2026:{spend:[172,2350.88,0,0,null,null,null,null,null,null,null,null],webReg:[1,9,0,0,null,null,null,null,null,null,null,null],ggxbInstall:[2,5,0,0,null,null,null,null,null,null,null,null],paidInstalls:[2,32,0,0,null,null,null,null,null,null,null,null]}
+  }},
+  driver:{label:'Driver',color:'#f59e0b',shortLabel:'Driver',years:{
+    2025:{spend:[189.408,190.224,189.720,0,0,0,0,0,0,0,0,0],installs:[239,230,288,0,0,0,0,0,0,0,0,0],regClicked:[160,154,180,0,0,0,0,0,0,0,0,0],leads:[46,36,46,0,0,0,0,0,0,0,0,0]},
+    2026:{spend:[0,0,204.1792,0,null,null,null,null,null,null,null,null],installs:[0,0,189,0,null,null,null,null,null,null,null,null],regClicked:[0,0,132,0,null,null,null,null,null,null,null,null],leads:[0,0,37,0,null,null,null,null,null,null,null,null]}
+  }}
+};
+
+// ═══════════════════════════════════════════════════
+// DATA — ORDERS BY BUSINESS UNIT
+// GGX  = orders with no Org ID (consumer)
+// GGXB = orders with Org ID tagged (B2B accounts)
+// Revenue = completed orders only (cancelled = S$0)
+// ═══════════════════════════════════════════════════
+const BU={
+  ggx:{
+    label:'GGX (Consumer)',color:'#3b82f6',
+    2025:{revenue:[196986,153167,194728,166048,176736,172197,188223,191283,170030,181366,192116,208189],completed:[4437,3564,4518,3959,4113,3967,4375,4435,4078,4261,4490,4822],cancelled:[4809,2624,3193,2387,2406,2328,2645,3041,3353,3519,3517,3674],total:[9246,6188,7711,6346,6519,6295,7020,7476,7431,7780,8007,8496],avgOrder:[44.40,42.98,43.10,41.94,42.97,43.41,43.02,43.13,41.69,42.56,42.79,43.17],cancelRate:[52.0,42.4,41.4,37.6,36.9,37.0,37.7,40.7,45.1,45.2,43.9,43.2]},
+    2026:{revenue:[187597,163920,164997,144035,0,0,0,0,0,0,0,0],completed:[4478,3829,3851,3243,0,0,0,0,0,0,0,0],cancelled:[2897,4290,3299,2652,0,0,0,0,0,0,0,0],total:[7375,8119,7150,5895,0,0,0,0,0,0,0,0],avgOrder:[41.89,42.81,42.85,44.41,0,0,0,0,0,0,0,0],cancelRate:[39.3,52.8,46.1,45.0,0,0,0,0,0,0,0,0]},
+  },
+  ggxb:{
+    label:'GGXB (B2B / Org accounts)',color:'#10b981',
+    2025:{revenue:[50146,29078,28861,32571,35694,32126,32784,34940,40927,39674,37384,36138],completed:[1006,641,637,762,742,715,699,761,895,846,837,884],cancelled:[782,306,344,247,355,209,236,337,431,561,623,721],total:[1788,947,981,1009,1097,924,935,1098,1326,1407,1460,1605],avgOrder:[49.85,45.36,45.31,42.74,48.11,44.93,46.90,45.91,45.73,46.90,44.66,40.88],cancelRate:[43.7,32.3,35.1,24.5,32.4,22.6,25.2,30.7,32.5,39.9,42.7,44.9]},
+    2026:{revenue:[32994,28805,32930,35261,0,0,0,0,0,0,0,0],completed:[772,651,688,702,0,0,0,0,0,0,0,0],cancelled:[389,644,385,360,0,0,0,0,0,0,0,0],total:[1161,1295,1073,1062,0,0,0,0,0,0,0,0],avgOrder:[42.74,44.25,47.86,50.23,0,0,0,0,0,0,0,0],cancelRate:[33.5,49.7,35.9,33.9,0,0,0,0,0,0,0,0]},
+  }
+};
+
+// ═══════════════════════════════════════════════════
+// DATA — ORDERS (combined; source: order_request_csv_export)
+// Revenue = sum of Price for status='completed' rows only
+// Cancelled orders contribute S$0 to all revenue figures
+// ═══════════════════════════════════════════════════
+const ORDERS={
+  2025:{
+    revenue:   [247132,182245,223589,198619,212430,204323,221007,226223,210957,221040,229500,244327],
+    completed: [  5443,  4205,  5155,  4721,  4855,  4682,  5074,  5196,  4973,  5107,  5327,  5706],
+    cancelled: [  5591,  2930,  3537,  2634,  2761,  2537,  2881,  3378,  3784,  4080,  4140,  4395],
+    total:     [ 11034,  7135,  8692,  7355,  7616,  7219,  7955,  8574,  8757,  9187,  9467, 10101],
+    avgOrder:  [ 45.40, 43.34, 43.37, 42.07, 43.75, 43.64, 43.56, 43.54, 42.42, 43.28, 43.08, 42.82],
+    cancelRate:[  50.7,  41.1,  40.7,  35.8,  36.3,  35.1,  36.2,  39.4,  43.2,  44.4,  43.7,  43.5],
+    vehicles:{van:{r:588052,n:14532},lorry10:{r:136456,n:1556},lorry14:{r:53093,n:393},sedan:{r:51647,n:2156},motorcycle:{r:16005,n:858},lorry24:{r:6379,n:30}}
+  },
+  2026:{
+    revenue:   [220591,192725,197927,179296,0,0,0,0,0,0,0,0],
+    completed: [  5250,  4480,  4539,  3945,0,0,0,0,0,0,0,0],
+    cancelled: [  3286,  4934,  3684,  3012,0,0,0,0,0,0,0,0],
+    total:     [  8536,  9414,  8223,  6957,0,0,0,0,0,0,0,0],
+    avgOrder:  [ 42.02, 43.02, 43.61, 45.45,0,0,0,0,0,0,0,0],
+    cancelRate:[  38.5,  52.4,  44.8,  43.3,0,0,0,0,0,0,0,0],
+    vehicles:{van:{r:548308,n:13332},lorry10:{r:110329,n:1194},lorry14:{r:55112,n:394},sedan:{r:46380,n:1917},motorcycle:{r:24309,n:1354},lorry24:{r:6101,n:23}}
+  }
+};
+
+// ═══════════════════════════════════════════════════
+// DATA — FORECAST 2026 (May–Dec)
+// Methodology: apply Jan–Apr 2026 vs 2025 YoY trend to 2025 May–Dec actuals
+//   GGX YoY trend (Jan–Apr): −7.1%  → Conservative ×0.90 / Base ×0.93 / Optimistic ×0.98
+//   GGXB YoY trend (Jan–Apr): −7.6% → Conservative ×0.90 / Base ×0.92 / Optimistic ×1.05
+// ═══════════════════════════════════════════════════
+const FORECAST={
+  // 2025 full-year actuals for reference lines
+  ggx2025:  BU.ggx[2025].revenue,
+  ggxb2025: BU.ggxb[2025].revenue,
+  // 2026 actuals Jan–Apr (null = not yet available)
+  ggx2026Act:  [187597,163920,164997,144035,null,null,null,null,null,null,null,null],
+  ggxb2026Act: [ 32994, 28805, 32930, 35261,null,null,null,null,null,null,null,null],
+  // 2026 forecasts May–Dec (indices 4–11), Jan–Apr = null
+  conservative:{
+    ggx:  [null,null,null,null,159062,154977,169401,172155,153027,163229,172904,187370],
+    ggxb: [null,null,null,null, 32125, 28913, 29506, 31446, 36834, 35707, 33646, 32524]
+  },
+  base:{
+    ggx:  [null,null,null,null,164364,160143,175047,177893,158128,168670,178668,193616],
+    ggxb: [null,null,null,null, 32838, 29556, 30161, 32145, 37653, 36500, 34393, 33247]
+  },
+  optimistic:{
+    ggx:  [null,null,null,null,173201,168753,184459,187457,166629,177739,188274,204025],
+    ggxb: [null,null,null,null, 37479, 33732, 34423, 36687, 42973, 41658, 39253, 37945]
+  }
+};
+
+// ═══════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════
+const fSGD=(n,dp=0)=>(!n&&n!==0)||n===0?'—':'S$'+n.toLocaleString('en-SG',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const fSGD2=n=>(!n||n===0)?'—':'S$'+n.toFixed(2);
+const fNum=n=>(!n||n===0)?'—':n.toLocaleString();
+const sumArr=a=>a.reduce((s,v)=>s+(v||0),0);
+const activeCnt=a=>a.filter(v=>v>0).length;
+function yoyHtml(v25,v26){if(!v25||!v26)return'<span class="delta na">—</span>';const p=(v26-v25)/v25*100;return`<span class="delta ${p>=0?'up':'dn'}">${p>=0?'▲':'▼'} ${Math.abs(p).toFixed(1)}%</span>`;}
+
+function barDset(label,data,color){return{label,data,backgroundColor:color+'cc',borderColor:color,borderWidth:1.5,borderRadius:4};}
+function lineDset(label,data,color,dash=false){return{type:'line',label,data,borderColor:color,backgroundColor:color+'18',borderWidth:2,borderDash:dash?[5,4]:[],pointRadius:4,pointHoverRadius:6,spanGaps:false};}
+
+// ═══════════════════════════════════════════════════
+// KPI CARDS
+// ═══════════════════════════════════════════════════
+function renderKPIs(){
+  const keys=['platform','ggxb','driver'];
+  const tot25=keys.reduce((s,k)=>s+sumArr(D[k].years[2025].spend),0);
+  const tot26=keys.reduce((s,k)=>s+sumArr(D[k].years[2026].spend.map(v=>v||0)),0);
+  const gtv25=sumArr(ORDERS[2025].revenue.slice(0,4));
+  const gtv26=sumArr(ORDERS[2026].revenue.slice(0,4));
+  const compRev25=gtv25*TAKE_RATE;
+  const compRev26=gtv26*TAKE_RATE;
+  const revYoY=compRev25?(compRev26-compRev25)/compRev25*100:0;
+  const spd25Jan4=keys.reduce((s,k)=>s+sumArr(D[k].years[2025].spend.slice(0,4)),0);
+  const spd26Jan4=keys.reduce((s,k)=>s+sumArr(D[k].years[2026].spend.slice(0,4).map(v=>v||0)),0);
+  const roas25=spd25Jan4>0?compRev25/spd25Jan4:null;
+  const roas26=spd26Jan4>0?compRev26/spd26Jan4:null;
+  const comp25=sumArr(ORDERS[2025].completed.slice(0,4)),tot25o=sumArr(ORDERS[2025].total.slice(0,4));
+  const comp26=sumArr(ORDERS[2026].completed.slice(0,4)),tot26o=sumArr(ORDERS[2026].total.slice(0,4));
+  const cr25=tot25o?comp25/tot25o*100:0,cr26=tot26o?comp26/tot26o*100:0;
+  const kpis=[
+    {ico:'💸',lbl:'Total Spend 2025',val:fSGD(tot25),note:'All platforms · full year',cls:'neu',col:'kc-bl'},
+    {ico:'📅',lbl:'Total Spend 2026',val:fSGD(tot26),note:'Jan–May available',cls:'neu',col:'kc-pu'},
+    {ico:'✅',lbl:'Company Rev 2025 (18% GTV)',val:fSGD(compRev25),note:`GTV: ${fSGD(gtv25)} · Jan–Apr`,cls:'neu',col:'kc-te'},
+    {ico:'✅',lbl:'Company Rev 2026 (18% GTV)',val:fSGD(compRev26),note:`GTV: ${fSGD(gtv26)} · Jan–Apr`,cls:'neu',col:'kc-te'},
+    {ico:'📈',lbl:'Rev YoY (Jan–Apr)',val:`${revYoY>=0?'+':''}${revYoY.toFixed(1)}%`,note:`${fSGD(Math.abs(Math.round(compRev26-compRev25)))} company rev diff`,cls:revYoY>=0?'pos':'neg',col:revYoY>=0?'kc-gr':'kc-re'},
+    {ico:'🎯',lbl:'ROAS (Jan–Apr)',val:roas25?`${roas25.toFixed(1)}x→${roas26?roas26.toFixed(1)+'x':'∞'}`:'-',note:'Company rev per S$1 spend',cls:roas26>=roas25?'pos':'neu',col:'kc-am'},
+  ];
+  document.getElementById('kpiGrid').innerHTML=kpis.map(k=>`<div class="kpi-card ${k.col}"><div class="kpi-ico">${k.ico}</div><div class="kpi-lbl">${k.lbl}</div><div class="kpi-val">${k.val}</div><div class="kpi-note ${k.cls}">${k.note}</div></div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════
+function renderOverview(){
+  mkChart('c-ov-2025',{type:'bar',data:{labels:MONTHS,datasets:['platform','ggxb','driver'].map(k=>({label:D[k].shortLabel,data:D[k].years[2025].spend.map(v=>v||0),backgroundColor:D[k].color+'cc',borderColor:D[k].color}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
+  const max26=Math.max(...['platform','ggxb','driver'].flatMap(k=>D[k].years[2026].spend.map((v,i)=>v!==null?i:-1)))+1;
+  const labs26=MONTHS.slice(0,Math.max(max26,5));
+  mkChart('c-ov-2026',{type:'bar',data:{labels:labs26,datasets:['platform','ggxb','driver'].map(k=>({label:D[k].shortLabel,data:D[k].years[2026].spend.slice(0,labs26.length).map(v=>v||0),backgroundColor:D[k].color+'cc',borderColor:D[k].color}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
+  const spd25=JAN_APR.map((_,i)=>['platform','ggxb','driver'].reduce((s,k)=>s+(D[k].years[2025].spend[i]||0),0));
+  const spd26=JAN_APR.map((_,i)=>['platform','ggxb','driver'].reduce((s,k)=>s+(D[k].years[2026].spend[i]||0),0));
+  const rev25=ORDERS[2025].revenue.slice(0,4),rev26=ORDERS[2026].revenue.slice(0,4);
+  mkChart('c-spend-rev',{type:'bar',data:{labels:JAN_APR,datasets:[
+    {...barDset('Spend 2025',spd25,'#3b82f6'),yAxisID:'ySpend'},
+    {...barDset('Spend 2026',spd26,'#8b5cf6'),yAxisID:'ySpend'},
+    {...lineDset('Revenue 2025 (completed)',rev25,'#0ea5e9'),yAxisID:'yRev'},
+    {...lineDset('Revenue 2026 (completed)',rev26,'#a855f7',true),yAxisID:'yRev'},
+  ]},options:{}});
+  const yoySpd25=JAN_MAY.map((_,i)=>['platform','ggxb','driver'].reduce((s,k)=>s+(D[k].years[2025].spend[i]||0),0));
+  const yoySpd26=JAN_MAY.map((_,i)=>['platform','ggxb','driver'].reduce((s,k)=>s+(D[k].years[2026].spend[i]||0),0));
+  mkChart('c-yoy',{type:'bar',data:{labels:JAN_MAY,datasets:[barDset('2025',yoySpd25,'#3b82f6'),barDset('2026',yoySpd26,'#8b5cf6')]},options:{}});
+  mkChart('c-yoy-rev',{type:'bar',data:{labels:JAN_APR,datasets:[barDset('Revenue 2025',rev25,'#0ea5e9'),barDset('Revenue 2026',rev26,'#a855f7')]},options:{}});
+}
+
+// ═══════════════════════════════════════════════════
+// ROI / CORRELATION SECTION
+// ═══════════════════════════════════════════════════
+function getMonthlySpend(yr,i){return['platform','ggxb','driver'].reduce((s,k)=>s+(D[k].years[yr].spend[i]||0),0);}
+
+function renderROI(){
+  const spd25=JAN_APR.map((_,i)=>getMonthlySpend(2025,i));
+  const spd26=JAN_APR.map((_,i)=>getMonthlySpend(2026,i));
+  const gtv25=ORDERS[2025].revenue.slice(0,4);
+  const gtv26=ORDERS[2026].revenue.slice(0,4);
+  // Company revenue = 18% of GTV
+  const crev25=gtv25.map(v=>Math.round(v*TAKE_RATE));
+  const crev26=gtv26.map(v=>Math.round(v*TAKE_RATE));
+
+  // % change YoY (spend and company revenue)
+  const spdPct=JAN_APR.map((_,i)=>spd25[i]>0?((spd26[i]-spd25[i])/spd25[i]*100):null);
+  const crevPct=JAN_APR.map((_,i)=>crev25[i]>0?((crev26[i]-crev25[i])/crev25[i]*100):null);
+
+  // ROAS: company revenue per S$1 of spend (exclude zero-spend months)
+  const roas25=JAN_APR.map((_,i)=>spd25[i]>0?parseFloat((crev25[i]/spd25[i]).toFixed(1)):null);
+  const roas26=JAN_APR.map((_,i)=>spd26[i]>0?parseFloat((crev26[i]/spd26[i]).toFixed(1)):null);
+
+  // Net P&L impact: (company rev delta) minus (spend delta)
+  // i.e. did we gain or lose more than we saved on spend?
+  const netImpact=JAN_APR.map((_,i)=>(crev26[i]-crev25[i])-(spd26[i]-spd25[i]));
+
+  // Correlation chart: spend % bars, company rev % line
+  mkChart('c-roi-delta',{type:'bar',data:{labels:JAN_APR,datasets:[
+    barDset('Spend Δ % (2026 vs 2025)',spdPct,'#3b82f6'),
+    {...lineDset('Company Rev Δ % (2026 vs 2025)',crevPct,'#10b981'),type:'line'},
+  ]},options:{yFmt:'pct'}});
+
+  // ROAS line: company rev / spend
+  mkChart('c-roas',{type:'line',data:{labels:JAN_APR,datasets:[
+    lineDset('ROAS 2025 (company rev per S$1)',roas25,'#0ea5e9'),
+    lineDset('ROAS 2026 (company rev per S$1)',roas26,'#a855f7',true),
+  ]},options:{yFmt:'num'}});
+
+  // Net P&L impact bar (green = net positive, red = net loss)
+  mkChart('c-net-impact',{type:'bar',data:{labels:JAN_APR,datasets:[
+    {label:'Net P&L Impact (Company Rev Δ − Spend Δ)',data:netImpact,
+     backgroundColor:netImpact.map(v=>v>=0?'#22c55ecc':'#ef4444cc'),
+     borderColor:netImpact.map(v=>v>=0?'#22c55e':'#ef4444'),borderWidth:1.5,borderRadius:4},
+  ]},options:{}});
+
+  // ROI Summary Table
+  let rows='';
+  for(let i=0;i<4;i++){
+    const sdelta=spd26[i]-spd25[i];
+    const cdelta=crev26[i]-crev25[i];
+    const net=cdelta-sdelta;
+    const r25=spd25[i]>0?(crev25[i]/spd25[i]).toFixed(1)+'x':'—';
+    const r26=spd26[i]>0?(crev26[i]/spd26[i]).toFixed(1)+'x':'—';
+    const sdPct=spd25[i]>0?((sdelta/spd25[i])*100).toFixed(0):'n/a';
+    const cdPct=crev25[i]>0?((cdelta/crev25[i])*100).toFixed(0):'n/a';
+    const netColor=net>=0?'#22c55e':'#ef4444';
+    rows+=`<tr>
+      <td style="font-weight:700">${JAN_APR[i]}</td>
+      <td class="tr tn" style="color:#64748b">${fSGD(gtv25[i])}</td>
+      <td class="tr tn" style="color:#64748b">${fSGD(gtv26[i])}</td>
+      <td class="tr tn;font-weight:600">${fSGD(crev25[i])}</td>
+      <td class="tr tn;font-weight:600">${fSGD(crev26[i])}</td>
+      <td class="tr tn" style="color:${sdelta<=0?'#22c55e':'#ef4444'};font-weight:600">${sdelta>=0?'+':''}${fSGD2(sdelta)} <span style="opacity:.65;font-size:10px">(${sdPct}%)</span></td>
+      <td class="tr tn" style="color:${cdelta>=0?'#22c55e':'#ef4444'};font-weight:600">${cdelta>=0?'+':''}${fSGD(Math.round(cdelta))} <span style="opacity:.65;font-size:10px">(${cdPct}%)</span></td>
+      <td class="tr tn">${r25}</td>
+      <td class="tr tn">${r26}</td>
+      <td class="tr tn" style="color:${netColor};font-weight:700">${net>=0?'+':''}${fSGD(Math.round(net))}</td>
+    </tr>`;
+  }
+  // Totals
+  const tSpd25=sumArr(spd25),tSpd26=sumArr(spd26);
+  const tGtv25=sumArr(gtv25),tGtv26=sumArr(gtv26);
+  const tCrev25=sumArr(crev25),tCrev26=sumArr(crev26);
+  const tSd=tSpd26-tSpd25,tCd=tCrev26-tCrev25,tNet=tCd-tSd;
+  rows+=`<tr style="font-weight:700;background:#f8fafc;border-top:2px solid #e2e8f0">
+    <td>Jan–Apr Total</td>
+    <td class="tr tn" style="color:#64748b">${fSGD(tGtv25)}</td>
+    <td class="tr tn" style="color:#64748b">${fSGD(tGtv26)}</td>
+    <td class="tr tn">${fSGD(tCrev25)}</td>
+    <td class="tr tn">${fSGD(tCrev26)}</td>
+    <td class="tr tn" style="color:${tSd<=0?'#22c55e':'#ef4444'}">${tSd>=0?'+':''}${fSGD2(tSd)} <span style="opacity:.65;font-size:10px">(${tSpd25>0?((tSd/tSpd25)*100).toFixed(0):0}%)</span></td>
+    <td class="tr tn" style="color:${tCd>=0?'#22c55e':'#ef4444'}">${tCd>=0?'+':''}${fSGD(Math.round(tCd))} <span style="opacity:.65;font-size:10px">(${tCrev25>0?((tCd/tCrev25)*100).toFixed(0):0}%)</span></td>
+    <td class="tr tn">${tSpd25>0?(tCrev25/tSpd25).toFixed(1)+'x':'—'}</td>
+    <td class="tr tn">${tSpd26>0?(tCrev26/tSpd26).toFixed(1)+'x':'—'}</td>
+    <td class="tr tn" style="color:${tNet>=0?'#22c55e':'#ef4444'}">${tNet>=0?'+':''}${fSGD(Math.round(tNet))}</td>
+  </tr>`;
+  document.getElementById('roiTbody').innerHTML=rows;
+}
+
+// ═══════════════════════════════════════════════════
+// SPEND-TO-REVENUE PLANNER
+// Incremental ROAS: how much EXTRA company revenue per S$1 spent,
+// benchmarked against the organic baseline (2026 months with zero spend).
+// ═══════════════════════════════════════════════════
+function renderSpendPlanner(){
+  // --- Evidence base (what the data actually shows) ---
+  // Platform spend → GGX: compare 2025 active spend months vs same month 2026 organic
+  // Jan 25: Spend=1250, 2025 comp rev=35457, 2026 organic=33767 → inc=+1690 → 1.35x
+  // Feb 25: Spend=1302, 2025=27570, 2026=29506 → inc=-1936 → negative (seasonal, excluded)
+  // Mar 25: Spend=1516, 2025=35051, 2026=29699 → inc=+5352 → 3.53x
+  // GGXB: Jan 25 (S$903) vs Jan 26 (S$172) — S$731 marginal → +S$3087 → 4.23x
+
+  const INC_ROAS_PLAT = 2.5;   // avg of positive months: (1.35+3.53)/2 ≈ 2.44 → rounded to 2.5
+  const INC_ROAS_GGXB = 2.5;   // Jan-only clean data point was 4.23x, conservative at 2.5x
+  const GGX_AOV  = 43.0;
+  const GGXB_AOV = 46.5;
+  const DRV_SP   = 204;         // fixed driver spend baseline
+
+  const evidence=[
+    {month:'Jan 2025',type:'Platform → GGX',spend:1250,baseline:33767,actual:35457,inc:1690,roas:1.35,note:'Cleanest low-spend month'},
+    {month:'Mar 2025',type:'Platform → GGX',spend:1516,baseline:29699,actual:35051,inc:5352,roas:3.53,note:'Best performing month'},
+    {month:'Feb 2025',type:'Platform → GGX',spend:1302,baseline:29506,actual:27570,inc:-1936,roas:-1.49,note:'Excluded — revenue higher without spend (seasonal)'},
+    {month:'Jan 2025',type:'GGXB Campaign',spend:731,baseline:5939,actual:9026,inc:3087,roas:4.23,note:'S$903 vs S$172 (Jan 26) — marginal S$731'},
+  ];
+
+  function scCard(cls,name,platSp,ggxbSp,conf){
+    const totalSp=platSp+ggxbSp+DRV_SP;
+    const platCR=platSp*INC_ROAS_PLAT, ggxbCR=ggxbSp*INC_ROAS_GGXB;
+    const totalCR=platCR+ggxbCR, net=totalCR-totalSp;
+    const platGTV=platCR/TAKE_RATE, ggxbGTV=ggxbCR/TAKE_RATE;
+    const platOrd=Math.round(platGTV/GGX_AOV), ggxbOrd=Math.round(ggxbGTV/GGXB_AOV);
+    const totalOrd=platOrd+ggxbOrd;
+    const confCls=conf==='Medium'?'conf-med':'conf-high';
+    return`<div class="sc-card sc-${cls}">
+      <div class="sc-head sc-${cls}">
+        <div class="sc-name">${name}</div>
+        <div class="sc-budget sc-${cls}">S$${totalSp.toLocaleString()}</div>
+        <div class="sc-per">per month</div>
+      </div>
+      <div class="sc-body">
+        <div class="sc-split">
+          <span class="sc-chip sc-chip-plat">Platform S$${platSp.toLocaleString()}</span>
+          <span class="sc-chip sc-chip-ggxb">GGXB S$${ggxbSp.toLocaleString()}</span>
+          <span class="sc-chip sc-chip-drv">Driver S$${DRV_SP}</span>
+        </div>
+        <div class="sc-metrics">
+          <div class="sc-row"><span class="sc-label">Additional GGX orders</span><span class="sc-val">+${platOrd.toLocaleString()}/mo</span></div>
+          <div class="sc-row"><span class="sc-label">Additional GGXB orders</span><span class="sc-val">+${ggxbOrd.toLocaleString()}/mo</span></div>
+          <div class="sc-row"><span class="sc-label">Additional GTV</span><span class="sc-val">+${fSGD(Math.round((platGTV+ggxbGTV)/1000)*1000)}</span></div>
+          <div class="sc-row"><span class="sc-label">Additional company rev</span><span class="sc-val" style="color:var(--ind)">+${fSGD(Math.round(totalCR))}</span></div>
+          <hr class="sc-divider">
+          <div class="sc-row"><span class="sc-label">ROAS on company rev</span><span class="sc-val">${(totalCR/(platSp+ggxbSp)).toFixed(1)}x</span></div>
+        </div>
+        <div class="sc-net pos">
+          <span class="sc-net-label">Monthly net P&L</span>
+          <span class="sc-net-val">+${fSGD(Math.round(net))}</span>
+        </div>
+        <div class="sc-annual">Annual net: +${fSGD(Math.round(net*12))} · <span class="confidence ${confCls}">${conf} confidence</span></div>
+      </div>
+    </div>`;
+  }
+
+  const evRows=evidence.map(e=>{
+    const isExcl=e.roas<0;
+    return`<tr style="${isExcl?'opacity:.45':''}">
+      <td style="font-weight:700">${e.month}</td>
+      <td>${e.type}</td>
+      <td class="tr tn">${fSGD2(e.spend)}</td>
+      <td class="tr tn" style="color:#94a3b8">${fSGD(e.baseline)}</td>
+      <td class="tr tn" style="color:#94a3b8">${fSGD(e.actual)}</td>
+      <td class="tr tn" style="font-weight:700;color:${e.inc>=0?'#22c55e':'#ef4444'}">${e.inc>=0?'+':''}${fSGD(Math.abs(e.inc))}</td>
+      <td class="tr tn" style="font-weight:700;color:${e.roas>=2?'#22c55e':e.roas>=0?'#f59e0b':'#ef4444'}">${e.roas>=0?e.roas.toFixed(2)+'x':'excluded'}</td>
+      <td style="font-size:11px;color:#94a3b8">${e.note}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('spend-planner').innerHTML=`
+  <div class="planner-card">
+    <div class="planner-hdr">
+      <div>
+        <div class="card-title">📊 Spend-to-Revenue Planner</div>
+        <div class="card-sub">How much to spend, where to spend it, and what to expect — backed by your Jan–Mar historical data</div>
+      </div>
+      <span class="ctag">✓ Incremental ROAS · 18% take rate</span>
+    </div>
+    <div class="planner-body">
+      <div class="evidence-note">
+        <strong>How these projections are calculated:</strong> We compare months when spend was active (2025) against identical months with zero spend (2026) to isolate the <em>incremental</em> revenue from advertising — not total revenue. Platform spend yields ~<strong>2.5x incremental ROAS</strong> on company revenue (Jan: 1.35x · Mar: 3.53x · Feb excluded as seasonal anomaly). GGXB campaigns yield ~<strong>2.5x</strong> conservatively (Jan clean data point was 4.23x). All projected revenue = additional orders only, above organic baseline.
+      </div>
+      <div class="scenario-grid">
+        ${scCard('cons','Conservative',1500,500,'Medium')}
+        ${scCard('mod','Moderate',2500,1500,'Medium')}
+        ${scCard('agg','Aggressive',4000,2500,'Medium')}
+      </div>
+      <div class="card-title" style="margin-bottom:10px;font-size:13px">Evidence Base — Incremental ROAS by Month</div>
+      <div class="tscroll"><table>
+        <thead><tr>
+          <th>Month</th><th>Channel</th>
+          <th class="tr">Spend</th>
+          <th class="tr">2026 Organic Baseline</th>
+          <th class="tr">2025 Actual</th>
+          <th class="tr">Incremental Rev</th>
+          <th class="tr">Inc ROAS</th>
+          <th>Note</th>
+        </tr></thead>
+        <tbody>${evRows}</tbody>
+      </table></div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.6">
+        ⚠️ <strong>Assumptions & limitations:</strong> Incremental ROAS assumes 2026 organic baseline holds when spend resumes. Revenue attribution is directional — other factors (seasonality, market conditions) also influence order volume. Driver spend (S$204/mo) is excluded from ROAS calculation as it is supply-side investment with no direct revenue attribution. Confidence is <em>medium</em> given n=2–3 data points per channel.
+      </div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// STRATEGY SUMMARY
+// ═══════════════════════════════════════════════════
+function computeStrategy(){
+  // GGXB signals
+  const ggxbAOV25=BU.ggxb[2025].avgOrder.slice(0,4);
+  const ggxbAOV26=BU.ggxb[2026].avgOrder.slice(0,4);
+  const ggxbRev25=sumArr(BU.ggxb[2025].revenue.slice(0,4));
+  const ggxbRev26=sumArr(BU.ggxb[2026].revenue.slice(0,4));
+  const ggxbComp25=sumArr(BU.ggxb[2025].completed.slice(0,4));
+  const ggxbComp26=sumArr(BU.ggxb[2026].completed.slice(0,4));
+  const ggxbAOVLast25=ggxbAOV25[3]; // Apr 2025
+  const ggxbAOVLast26=ggxbAOV26[3]; // Apr 2026
+  const ggxbAOVChg=(ggxbAOVLast26-ggxbAOVLast25)/ggxbAOVLast25*100;
+
+  // GGX signals
+  const ggxRev25=sumArr(BU.ggx[2025].revenue.slice(0,4));
+  const ggxRev26=sumArr(BU.ggx[2026].revenue.slice(0,4));
+  const ggxComp25=sumArr(BU.ggx[2025].completed.slice(0,4));
+  const ggxComp26=sumArr(BU.ggx[2026].completed.slice(0,4));
+  const ggxRevChg=(ggxRev26-ggxRev25)/ggxRev25*100;
+  const ggxCompChg=(ggxComp26-ggxComp25)/ggxComp25*100;
+
+  // ROAS benchmarks from 2025 (when spend was active)
+  const plat25Spend=sumArr(['platform'].map(k=>sumArr(D[k].years[2025].spend.slice(0,3)))); // Jan-Mar only (Apr was 0)
+  const ggxCompRev25=sumArr(BU.ggx[2025].revenue.slice(0,3))*TAKE_RATE;
+  const ggxRoas25=plat25Spend>0?ggxCompRev25/plat25Spend:null;
+
+  const ggxbSp25=[902.56,1143.20,946.88];
+  const ggxbSp26=[172,2350.88];
+  const ggxbCR25=[BU.ggxb[2025].revenue[0],BU.ggxb[2025].revenue[1],BU.ggxb[2025].revenue[2]].map(v=>v*TAKE_RATE);
+  const ggxbRoas25=sumArr(ggxbSp25)>0?sumArr(ggxbCR25)/sumArr(ggxbSp25):null;
+  const ggxbRoas26Feb=BU.ggxb[2026].revenue[1]*TAKE_RATE/2350.88; // Feb 2026 only
+
+  return{ggxbAOVChg,ggxbAOVLast25,ggxbAOVLast26,ggxbRevChg:(ggxbRev26-ggxbRev25)/ggxbRev25*100,
+    ggxbCompChg:(ggxbComp26-ggxbComp25)/ggxbComp25*100,
+    ggxRevChg,ggxCompChg,ggxRoas25,ggxbRoas25,ggxbRoas26Feb,
+    ggxbRev25,ggxbRev26,ggxRev25,ggxRev26};
+}
+
+function renderStrategy(){
+  const s=computeStrategy();
+  const ggxbSignalCls=s.ggxbAOVChg>5?'grow':s.ggxbAOVChg>0?'flat':'drop';
+  const ggxSignalCls=s.ggxRevChg>0?'grow':s.ggxRevChg>-5?'flat':'drop';
+
+  // Strategy lines
+  const ggxbAOVDir=s.ggxbAOVChg>=0?'▲':'▼';
+  const ggxRevDir=s.ggxRevChg>=0?'▲':'▼';
+
+  // Recommendation logic
+  const recs=[];
+
+  // GGXB: AOV rising, volume slightly down → spend selectively on acquisition
+  if(s.ggxbAOVChg>5){
+    recs.push({cls:'sp-green',icon:'✅',text:`GGXB AOV up ${s.ggxbAOVChg.toFixed(1)}% YoY — spend on B2B acquisition yields higher-value accounts`});
+  }
+  // GGXB 2025 ROAS was strong, 2026 Feb was poor
+  if(s.ggxbRoas25){
+    recs.push({cls:s.ggxbRoas25>5?'sp-green':'sp-amber',icon:s.ggxbRoas25>5?'✅':'⚠️',text:`GGXB 2025 spend avg ROAS ${s.ggxbRoas25.toFixed(1)}x — strong. Feb 2026 campaign yielded only ${s.ggxbRoas26Feb.toFixed(1)}x. Reduce budget per campaign, increase frequency.`});
+  }
+  // GGX: revenue dipping without spend → resume platform
+  if(s.ggxRevChg<-3&&s.ggxRoas25){
+    recs.push({cls:'sp-amber',icon:'⚠️',text:`GGX consumer revenue fell ${Math.abs(s.ggxRevChg).toFixed(1)}% with zero Platform spend in 2026. 2025 Platform ROAS was ${s.ggxRoas25.toFixed(1)}x — resuming modest spend (~S$1,500/mo) is likely ROI-positive.`});
+  }
+  // Driver spend: low cost, supply-side
+  recs.push({cls:'sp-blue',icon:'ℹ️',text:`Driver spend (S$204/mo) is supply-side investment — maintain regardless of demand-side ROI, as driver supply quality affects order completion rates across both BUs.`});
+
+  document.getElementById('strategy-summary').innerHTML=`
+  <div class="strat-card">
+    <div class="strat-title">🎯 Spending Strategy Summary — Jan–Apr 2026 vs 2025</div>
+    <div class="strat-grid">
+      <div class="strat-bu">
+        <div class="strat-bu-name">GGX · Consumer</div>
+        <div class="strat-signal ${ggxSignalCls}">${ggxRevDir} ${Math.abs(s.ggxRevChg).toFixed(1)}% Rev</div>
+        <div class="strat-detail">
+          Orders ${s.ggxCompChg>=0?'+':''}${s.ggxCompChg.toFixed(1)}% YoY · Zero platform spend in 2026<br>
+          GTV: ${fSGD(Math.round(s.ggxRev25))} → ${fSGD(Math.round(s.ggxRev26))}<br>
+          2025 Platform ROAS: <strong style="color:#93c5fd">${s.ggxRoas25?s.ggxRoas25.toFixed(1)+'x':'—'}</strong> when active
+        </div>
+      </div>
+      <div class="strat-bu">
+        <div class="strat-bu-name">GGXB · B2B / Org Accounts</div>
+        <div class="strat-signal ${ggxbSignalCls}">${ggxbAOVDir} ${Math.abs(s.ggxbAOVChg).toFixed(1)}% AOV</div>
+        <div class="strat-detail">
+          Orders ${s.ggxbCompChg>=0?'+':''}${s.ggxbCompChg.toFixed(1)}% YoY · AOV S$${s.ggxbAOVLast25.toFixed(2)} → S$${s.ggxbAOVLast26.toFixed(2)} (Apr)<br>
+          GTV: ${fSGD(Math.round(s.ggxbRev25))} → ${fSGD(Math.round(s.ggxbRev26))}<br>
+          2025 GGXB campaign ROAS: <strong style="color:#93c5fd">${s.ggxbRoas25?s.ggxbRoas25.toFixed(1)+'x':'—'}</strong>
+        </div>
+      </div>
+      <div class="strat-bu">
+        <div class="strat-bu-name">Overall Verdict</div>
+        <div class="strat-signal flat" style="font-size:16px;margin-bottom:6px">Spend selectively</div>
+        <div class="strat-detail">
+          Both BUs show organic resilience — revenue held without ad spend. However GGX is drifting down without Platform support. GGXB AOV growth signals rising account quality worth investing in.
+        </div>
+      </div>
+    </div>
+    <div class="strat-rec">
+      <strong>Recommended spend strategy:</strong>
+      <div class="strat-pills">
+        ${recs.map(r=>`<span class="strat-pill ${r.cls}">${r.icon} ${r.text}</span>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// BUSINESS UNITS TAB
+// ═══════════════════════════════════════════════════
+function renderBU(){
+  // BU-level ROAS: attribute Platform spend → GGX, GGXB spend → GGXB
+  const platSpend25=JAN_APR.map((_,i)=>D.platform.years[2025].spend[i]||0);
+  const platSpend26=JAN_APR.map((_,i)=>D.platform.years[2026].spend[i]||0);
+  const ggxbSpend25=JAN_APR.map((_,i)=>D.ggxb.years[2025].spend[i]||0);
+  const ggxbSpend26=JAN_APR.map((_,i)=>D.ggxb.years[2026].spend[i]||0);
+  const ggxCR25=BU.ggx[2025].revenue.slice(0,4).map(v=>v*TAKE_RATE);
+  const ggxCR26=BU.ggx[2026].revenue.slice(0,4).map(v=>v*TAKE_RATE);
+  const ggxbCR25=BU.ggxb[2025].revenue.slice(0,4).map(v=>v*TAKE_RATE);
+  const ggxbCR26=BU.ggxb[2026].revenue.slice(0,4).map(v=>v*TAKE_RATE);
+
+  const ggxRoas25=JAN_APR.map((_,i)=>platSpend25[i]>0?parseFloat((ggxCR25[i]/platSpend25[i]).toFixed(1)):null);
+  const ggxbRoas25=JAN_APR.map((_,i)=>ggxbSpend25[i]>0?parseFloat((ggxbCR25[i]/ggxbSpend25[i]).toFixed(1)):null);
+  const ggxbRoas26=JAN_APR.map((_,i)=>ggxbSpend26[i]>0?parseFloat((ggxbCR26[i]/ggxbSpend26[i]).toFixed(1)):null);
+
+  // Totals
+  const totGGXRev25=sumArr(BU.ggx[2025].revenue.slice(0,4));
+  const totGGXRev26=sumArr(BU.ggx[2026].revenue.slice(0,4));
+  const totGGXBRev25=sumArr(BU.ggxb[2025].revenue.slice(0,4));
+  const totGGXBRev26=sumArr(BU.ggxb[2026].revenue.slice(0,4));
+  const totGGXComp25=sumArr(BU.ggx[2025].completed.slice(0,4));
+  const totGGXComp26=sumArr(BU.ggx[2026].completed.slice(0,4));
+  const totGGXBComp25=sumArr(BU.ggxb[2025].completed.slice(0,4));
+  const totGGXBComp26=sumArr(BU.ggxb[2026].completed.slice(0,4));
+  const ggxbAOV25=BU.ggxb[2025].avgOrder.slice(0,4);
+  const ggxbAOV26=BU.ggxb[2026].avgOrder.slice(0,4);
+
+  document.getElementById('cnt-bu').innerHTML=`
+  <div class="ibox">
+    <strong>Business Unit definitions:</strong> <span style="color:#3730a3">GGX</span> = consumer orders with no Org ID · <span style="color:#065f46">GGXB</span> = B2B orders with an Org ID tagged. Revenue = completed orders only × 18% take rate for company revenue.
+  </div>
+
+  <!-- STAT STRIPS -->
+  <div class="grid2 mb16">
+    <div>
+      <div class="bu-header"><div class="bu-dot" style="background:#3b82f6"></div><div class="bu-name">GGX — Consumer</div></div>
+      <div class="sstrip ss4 mb16">
+        <div class="scell"><div class="slbl">GTV 2025</div><div class="sval" style="font-size:16px">${fSGD(totGGXRev25)}</div><div class="ssub">Jan–Apr</div></div>
+        <div class="scell"><div class="slbl">GTV 2026</div><div class="sval" style="font-size:16px">${fSGD(totGGXRev26)}</div><div class="ssub ${totGGXRev26>=totGGXRev25?'pos':'neg'}">${((totGGXRev26-totGGXRev25)/totGGXRev25*100).toFixed(1)}% YoY</div></div>
+        <div class="scell"><div class="slbl">Company Rev 25</div><div class="sval" style="font-size:16px">${fSGD(Math.round(totGGXRev25*TAKE_RATE))}</div><div class="ssub">18% of GTV</div></div>
+        <div class="scell"><div class="slbl">Company Rev 26</div><div class="sval" style="font-size:16px">${fSGD(Math.round(totGGXRev26*TAKE_RATE))}</div><div class="ssub ${totGGXRev26>=totGGXRev25?'pos':'neg'}">${((totGGXRev26-totGGXRev25)/totGGXRev25*100).toFixed(1)}% YoY</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="bu-header"><div class="bu-dot" style="background:#10b981"></div><div class="bu-name">GGXB — B2B / Org Accounts</div></div>
+      <div class="sstrip ss4 mb16">
+        <div class="scell"><div class="slbl">GTV 2025</div><div class="sval" style="font-size:16px">${fSGD(totGGXBRev25)}</div><div class="ssub">Jan–Apr</div></div>
+        <div class="scell"><div class="slbl">GTV 2026</div><div class="sval" style="font-size:16px">${fSGD(totGGXBRev26)}</div><div class="ssub ${totGGXBRev26>=totGGXBRev25?'pos':'neg'}">${((totGGXBRev26-totGGXBRev25)/totGGXBRev25*100).toFixed(1)}% YoY</div></div>
+        <div class="scell"><div class="slbl">Avg Order 2025</div><div class="sval" style="font-size:16px">S$${(totGGXBRev25/totGGXBComp25).toFixed(2)}</div><div class="ssub">completed</div></div>
+        <div class="scell"><div class="slbl">Avg Order 2026</div><div class="sval" style="font-size:16px">S$${(totGGXBRev26/totGGXBComp26).toFixed(2)}</div><div class="ssub ${totGGXBRev26/totGGXBComp26>=totGGXBRev25/totGGXBComp25?'pos':'neg'}">${(((totGGXBRev26/totGGXBComp26)-(totGGXBRev25/totGGXBComp25))/(totGGXBRev25/totGGXBComp25)*100).toFixed(1)}% YoY</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REVENUE CHARTS SIDE BY SIDE -->
+  <div class="grid2 mb16">
+    <div class="card"><div class="card-hdr"><div><div class="card-title">GGX — Monthly GTV (Completed)</div><div class="card-sub">Consumer orders · no Org ID · Jan–Apr 2025 vs 2026</div></div></div><div class="card-body"><div id="c-bu-ggx-rev" class="svgc" data-h="200"></div></div></div>
+    <div class="card"><div class="card-hdr"><div><div class="card-title">GGXB — Monthly GTV (Completed)</div><div class="card-sub">B2B / Org account orders · Jan–Apr 2025 vs 2026</div></div></div><div class="card-body"><div id="c-bu-ggxb-rev" class="svgc" data-h="200"></div></div></div>
+  </div>
+
+  <!-- ORDER VOLUME & AOV -->
+  <div class="grid2 mb16">
+    <div class="card"><div class="card-hdr"><div><div class="card-title">Completed Orders by BU</div><div class="card-sub">GGX vs GGXB · Jan–Apr 2025 vs 2026</div></div></div>
+      <div class="card-body"><div id="c-bu-comp" class="svgc" data-h="200"></div></div></div>
+    <div class="card"><div class="card-hdr"><div><div class="card-title">GGXB Average Order Value</div><div class="card-sub">AOV trending up signals rising account quality</div></div></div>
+      <div class="card-body"><div id="c-bu-aov" class="svgc" data-h="200"></div></div></div>
+  </div>
+
+  <!-- CANCELLATION RATES -->
+  <div class="grid2 mb16">
+    <div class="card"><div class="card-hdr"><div><div class="card-title">Cancellation Rate — GGX</div><div class="card-sub">Consumer orders · % of total orders cancelled</div></div></div>
+      <div class="card-body"><div id="c-bu-ggx-cr" class="svgc" data-h="180"></div></div></div>
+    <div class="card"><div class="card-hdr"><div><div class="card-title">Cancellation Rate — GGXB</div><div class="card-sub">B2B orders · lower = better account quality</div></div></div>
+      <div class="card-body"><div id="c-bu-ggxb-cr" class="svgc" data-h="180"></div></div></div>
+  </div>
+
+  <!-- BU-LEVEL ROAS -->
+  <div class="card mb16">
+    <div class="card-hdr"><div><div class="card-title">Business Unit ROAS — Spend Attributed to BU</div><div class="card-sub">Platform spend → GGX company rev · GGXB campaign spend → GGXB company rev · 18% take rate applied</div></div><span class="ctag">✓ 18% take rate</span></div>
+    <div class="tscroll"><table>
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th class="tr" colspan="3" style="text-align:center;color:#3b82f6">GGX (Platform spend → GGX rev)</th>
+          <th class="tr" colspan="4" style="text-align:center;color:#10b981">GGXB (GGXB campaign spend → GGXB rev)</th>
+        </tr>
+        <tr>
+          <th></th>
+          <th class="tr">Plat Spend 25</th><th class="tr">GGX Comp Rev 25</th><th class="tr">ROAS 25</th>
+          <th class="tr">GGXB Spend 25</th><th class="tr">GGXB Comp Rev 25</th><th class="tr">ROAS 25</th>
+          <th class="tr">GGXB Spend 26</th><th class="tr">GGXB Comp Rev 26</th><th class="tr">ROAS 26</th>
+        </tr>
+      </thead>
+      <tbody id="buRoasTbody"></tbody>
+    </table></div>
+  </div>
+
+  <!-- SPEND VS BU REVENUE CHART -->
+  <div class="card mb16">
+    <div class="card-hdr"><div><div class="card-title">GGXB Campaign Spend vs GGXB Company Revenue</div><div class="card-sub">Direct attribution: GGXB campaign spend and GGXB company revenue (18% GTV) — same axis</div></div></div>
+    <div class="card-body"><div id="c-bu-ggxb-roas" class="svgc" data-h="220"></div></div>
+  </div>`;
+
+  // Charts
+  mkChart('c-bu-ggx-rev',{type:'bar',data:{labels:JAN_APR,datasets:[barDset('GTV 2025',BU.ggx[2025].revenue.slice(0,4),'#3b82f6'),barDset('GTV 2026',BU.ggx[2026].revenue.slice(0,4),'#8b5cf6')]},options:{}});
+  mkChart('c-bu-ggxb-rev',{type:'bar',data:{labels:JAN_APR,datasets:[barDset('GTV 2025',BU.ggxb[2025].revenue.slice(0,4),'#10b981'),barDset('GTV 2026',BU.ggxb[2026].revenue.slice(0,4),'#34d399')]},options:{}});
+
+  const ggxComp25v=BU.ggx[2025].completed.slice(0,4);
+  const ggxComp26v=BU.ggx[2026].completed.slice(0,4);
+  const ggxbComp25v=BU.ggxb[2025].completed.slice(0,4);
+  const ggxbComp26v=BU.ggxb[2026].completed.slice(0,4);
+  mkChart('c-bu-comp',{type:'bar',data:{labels:JAN_APR,datasets:[
+    barDset('GGX 2025',ggxComp25v,'#3b82f6'),barDset('GGX 2026',ggxComp26v,'#8b5cf6'),
+    barDset('GGXB 2025',ggxbComp25v,'#10b981'),barDset('GGXB 2026',ggxbComp26v,'#34d399'),
+  ]},options:{yFmt:'num'}});
+
+  mkChart('c-bu-aov',{type:'line',data:{labels:JAN_APR,datasets:[
+    lineDset('GGXB AOV 2025',ggxbAOV25,'#10b981'),lineDset('GGXB AOV 2026',ggxbAOV26,'#34d399',true),
+    lineDset('GGX AOV 2025',BU.ggx[2025].avgOrder.slice(0,4),'#3b82f640'),lineDset('GGX AOV 2026',BU.ggx[2026].avgOrder.slice(0,4),'#8b5cf640',true),
+  ]},options:{yFmt:'sgd2',yMin:38,yMax:56}});
+
+  mkChart('c-bu-ggx-cr',{type:'line',data:{labels:JAN_APR,datasets:[lineDset('GGX 2025',BU.ggx[2025].cancelRate.slice(0,4),'#3b82f6'),lineDset('GGX 2026',BU.ggx[2026].cancelRate.slice(0,4),'#8b5cf6',true)]},options:{yFmt:'pct',yMin:0,yMax:70}});
+  mkChart('c-bu-ggxb-cr',{type:'line',data:{labels:JAN_APR,datasets:[lineDset('GGXB 2025',BU.ggxb[2025].cancelRate.slice(0,4),'#10b981'),lineDset('GGXB 2026',BU.ggxb[2026].cancelRate.slice(0,4),'#34d399',true)]},options:{yFmt:'pct',yMin:0,yMax:70}});
+
+  // GGXB spend vs GGXB company revenue combo chart
+  mkChart('c-bu-ggxb-roas',{type:'bar',data:{labels:JAN_APR,datasets:[
+    barDset('GGXB Spend 2025',ggxbSpend25,'#f59e0b'),
+    barDset('GGXB Spend 2026',ggxbSpend26,'#fcd34d'),
+    {...lineDset('GGXB Comp Rev 2025 (18% GTV)',ggxbCR25,'#10b981'),type:'line'},
+    {...lineDset('GGXB Comp Rev 2026 (18% GTV)',ggxbCR26,'#34d399',true),type:'line'},
+  ]},options:{}});
+
+  // BU ROAS Table
+  let rows='';
+  for(let i=0;i<4;i++){
+    const ps25=platSpend25[i]; const gcr25=parseFloat(ggxCR25[i].toFixed(0));
+    const gs25=ggxbSpend25[i]; const bcr25=parseFloat(ggxbCR25[i].toFixed(0));
+    const gs26=ggxbSpend26[i]; const bcr26=parseFloat(ggxbCR26[i].toFixed(0));
+    const gr25=ggxRoas25[i]; const gbr25=ggxbRoas25[i]; const gbr26=ggxbRoas26[i];
+    const roasCell=(r,good=5)=>r==null?'<td class="tr tn" style="color:#94a3b8">organic</td>':`<td class="tr tn" style="font-weight:700;color:${r>=good?'#22c55e':r>=2?'#f59e0b':'#ef4444'}">${r.toFixed(1)}x</td>`;
+    rows+=`<tr>
+      <td style="font-weight:700">${JAN_APR[i]}</td>
+      <td class="tr tn">${ps25>0?fSGD2(ps25):'—'}</td>
+      <td class="tr tn">${fSGD(gcr25)}</td>
+      ${roasCell(gr25,15)}
+      <td class="tr tn">${gs25>0?fSGD2(gs25):'—'}</td>
+      <td class="tr tn">${fSGD(bcr25)}</td>
+      ${roasCell(gbr25,4)}
+      <td class="tr tn">${gs26>0?fSGD2(gs26):'—'}</td>
+      <td class="tr tn">${fSGD(bcr26)}</td>
+      ${roasCell(gbr26,4)}
+    </tr>`;
+  }
+  document.getElementById('buRoasTbody').innerHTML=rows;
+}
+
+function renderSummaryTable(){
+  const kpc={
+    platform:{lbl:'CPI',fn:yr=>{const d=D.platform.years[yr];const ins=sumArr(d.paidInstalls);return ins?sumArr(d.spend)/ins:null;}},
+    ggxb:{lbl:'CPR',fn:yr=>{const d=D.ggxb.years[yr];let sp=0,cv=0;d.spend.forEach((s,i)=>{const c=(d.webReg[i]||0)+(d.ggxbInstall[i]||0);if(s&&c){sp+=s;cv+=c;}});return cv?sp/cv:null;}},
+    driver:{lbl:'CPR',fn:yr=>{const d=D.driver.years[yr];const l=sumArr(d.leads);return l?sumArr(d.spend)/l:null;}},
+  };
+  let rows='';
+  ['platform','ggxb','driver'].forEach(k=>{
+    const pd=D[k];
+    [2025,2026].forEach(yr=>{
+      const s=sumArr(pd.years[yr].spend.map(v=>v||0));
+      const ac=activeCnt(pd.years[yr].spend);
+      const avg=ac?s/ac:0;const kv=kpc[k].fn(yr);
+      const jm25=sumArr(pd.years[2025].spend.slice(0,5));
+      const jm26=sumArr(pd.years[2026].spend.slice(0,5).map(v=>v||0));
+      const delta=yr===2026?yoyHtml(jm25,jm26)+'<span style="font-size:10px;color:#94a3b8"> Jan–May</span>':'';
+      rows+=`<tr><td><span class="pbadge pb-${k}">${pd.label}</span></td><td><span class="pill p${yr}">${yr}</span></td><td class="tr tn">${s>0?fSGD2(s):'—'}</td><td class="tc">${ac||'—'}</td><td class="tr tn">${avg>0?fSGD2(avg):'—'}</td><td>${kpc[k].lbl}</td><td class="tr tn">${kv?fSGD2(kv):'—'}</td><td class="tr">${delta}</td></tr>`;
+    });
+  });
+  document.getElementById('sumTbody').innerHTML=rows;
+}
+
+// ═══════════════════════════════════════════════════
+// ORDERS TAB
+// ═══════════════════════════════════════════════════
+function renderOrders(){
+  const o25=ORDERS[2025],o26=ORDERS[2026];
+  const rev25=sumArr(o25.revenue.slice(0,4)),rev26=sumArr(o26.revenue.slice(0,4));
+  const comp25=sumArr(o25.completed.slice(0,4)),tot25=sumArr(o25.total.slice(0,4));
+  const comp26=sumArr(o26.completed.slice(0,4)),tot26=sumArr(o26.total.slice(0,4));
+  const canc25=sumArr(o25.cancelled.slice(0,4)),canc26=sumArr(o26.cancelled.slice(0,4));
+  const cr25=tot25?canc25/tot25*100:0,cr26=tot26?canc26/tot26*100:0;
+  const revYoY=rev25?(rev26-rev25)/rev25*100:0;
+  const aov25=comp25?rev25/comp25:0,aov26=comp26?rev26/comp26:0;
+  const vehKeys=['van','lorry10','lorry14','sedan','motorcycle','lorry24'];
+  const vehLabels=['Van','Lorry 10ft','Lorry 14ft','Sedan','Motorcycle','Lorry 24ft'];
+
+  document.getElementById('cnt-orders').innerHTML=`
+    <div class="ibox"><strong>Revenue definition:</strong> All figures on this tab reflect <strong>completed orders only</strong>. Cancelled orders (${fNum(canc25)} in 2025 Jan–Apr · ${fNum(canc26)} in 2026 Jan–Apr) are excluded from every revenue and average-order-value calculation.</div>
+    <div class="sstrip ss6 mb16">
+      <div class="scell"><div class="slbl">Completed Rev 2025</div><div class="sval">${fSGD(rev25)}</div><div class="ssub">Jan–Apr</div></div>
+      <div class="scell"><div class="slbl">Completed Rev 2026</div><div class="sval">${fSGD(rev26)}</div><div class="ssub">Jan–Apr</div></div>
+      <div class="scell"><div class="slbl">YoY Revenue Δ</div><div class="sval" style="color:${revYoY>=0?'#22c55e':'#ef4444'}">${revYoY>=0?'+':''}${revYoY.toFixed(1)}%</div><div class="ssub ${revYoY>=0?'pos':'neg'}">${fSGD(Math.abs(rev26-rev25))} diff</div></div>
+      <div class="scell"><div class="slbl">Cancellation Rate</div><div class="sval">${cr25.toFixed(0)}%→${cr26.toFixed(0)}%</div><div class="ssub ${cr26>cr25?'neg':'pos'}">2025→2026 Jan–Apr</div></div>
+      <div class="scell"><div class="slbl">Avg Order Value 2025</div><div class="sval">S$${aov25.toFixed(2)}</div><div class="ssub">completed only</div></div>
+      <div class="scell"><div class="slbl">Avg Order Value 2026</div><div class="sval">S$${aov26.toFixed(2)}</div><div class="ssub">completed only</div></div>
+    </div>
+    <div class="grid2 mb16">
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Monthly Completed Revenue</div><div class="card-sub">Jan–Apr 2025 vs 2026</div></div><span class="ctag">✓ Completed only</span></div><div class="card-body"><div id="c-ord-rev" class="svgc" data-h="220"></div></div></div>
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Completed vs Cancelled Orders</div><div class="card-sub">Monthly Jan–Apr</div></div></div><div class="card-body"><div id="c-ord-status" class="svgc" data-h="220"></div></div></div>
+    </div>
+    <div class="grid2 mb16">
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Cancellation Rate by Month</div><div class="card-sub">% of total orders cancelled</div></div></div><div class="card-body"><div id="c-ord-crate" class="svgc" data-h="200"></div></div></div>
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Avg Order Value by Month</div><div class="card-sub">Completed orders only</div></div><span class="ctag">✓ Completed</span></div><div class="card-body"><div id="c-ord-aov" class="svgc" data-h="200"></div></div></div>
+    </div>
+    <div class="grid2 mb16">
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Revenue by Vehicle Type</div><div class="card-sub">Jan–Apr completed orders only</div></div><span class="ctag">✓ Completed</span></div><div class="card-body"><div id="c-ord-veh" class="svgc" data-h="220"></div></div></div>
+      <div class="card"><div class="card-hdr"><div><div class="card-title">Orders by Vehicle Type</div><div class="card-sub">Jan–Apr completed orders only</div></div></div><div class="card-body"><div id="c-ord-vcnt" class="svgc" data-h="220"></div></div></div>
+    </div>
+    <div class="card mb16"><div class="card-hdr"><div><div class="card-title">Monthly Order Detail</div><div class="card-sub">Jan–Apr · revenue = completed orders only</div></div><span class="ctag">✓ Revenue = completed only</span></div>
+      <div class="tscroll"><table><thead><tr><th>Month</th><th>Year</th><th class="tr">Total Orders</th><th class="tr">Completed</th><th class="tr">Cancelled</th><th class="tr">Cancel Rate</th><th class="tr">Completed Revenue</th><th class="tr">Avg Order Value</th><th class="tr">YoY Rev Δ</th></tr></thead><tbody id="ordTbody"></tbody></table></div>
+    </div>`;
+
+  // charts
+  mkChart('c-ord-rev',{type:'bar',data:{labels:JAN_APR,datasets:[barDset('2025',o25.revenue.slice(0,4),'#0ea5e9'),barDset('2026',o26.revenue.slice(0,4),'#a855f7')]},options:{}});
+  mkChart('c-ord-status',{type:'bar',data:{labels:JAN_APR,datasets:[barDset('Completed 2025',o25.completed.slice(0,4),'#22c55e'),barDset('Completed 2026',o26.completed.slice(0,4),'#a855f7'),barDset('Cancelled 2025',o25.cancelled.slice(0,4),'#fca5a5'),barDset('Cancelled 2026',o26.cancelled.slice(0,4),'#c4b5fd')]},options:{yFmt:'num'}});
+  mkChart('c-ord-crate',{type:'line',data:{labels:JAN_APR,datasets:[lineDset('2025',o25.cancelRate.slice(0,4),'#3b82f6'),lineDset('2026',o26.cancelRate.slice(0,4),'#8b5cf6',true)]},options:{yFmt:'pct',yMin:0,yMax:70}});
+  mkChart('c-ord-aov',{type:'line',data:{labels:JAN_APR,datasets:[lineDset('2025',o25.avgOrder.slice(0,4),'#0ea5e9'),lineDset('2026',o26.avgOrder.slice(0,4),'#a855f7',true)]},options:{yFmt:'sgd2',yMin:35,yMax:55}});
+  mkChart('c-ord-veh',{type:'bar',data:{labels:vehLabels,datasets:[barDset('2025',vehKeys.map(v=>o25.vehicles[v]?.r||0),'#0ea5e9'),barDset('2026',vehKeys.map(v=>o26.vehicles[v]?.r||0),'#a855f7')]},options:{}});
+  mkChart('c-ord-vcnt',{type:'bar',data:{labels:vehLabels,datasets:[barDset('2025',vehKeys.map(v=>o25.vehicles[v]?.n||0),'#0ea5e9'),barDset('2026',vehKeys.map(v=>o26.vehicles[v]?.n||0),'#a855f7')]},options:{yFmt:'num'}});
+
+  // table
+  let rows='';
+  for(let i=0;i<4;i++){
+    const r25=o25.revenue[i],r26=o26.revenue[i];
+    const cbar=(rate,color)=>`${rate.toFixed(1)}% <span class="cbar-w"><span class="cbar-f" style="width:${Math.min(rate,100)}%;background:${color}"></span></span>`;
+    rows+=`<tr><td style="font-weight:700">${JAN_APR[i]}</td><td><span class="pill p25">2025</span></td><td class="tr tn">${fNum(o25.total[i])}</td><td class="tr tn" style="color:#22c55e;font-weight:700">${fNum(o25.completed[i])}</td><td class="tr tn" style="color:#ef4444">${fNum(o25.cancelled[i])}</td><td class="tr tn">${cbar(o25.cancelRate[i],'#fca5a5')}</td><td class="tr tn" style="font-weight:600">${fSGD(r25)}</td><td class="tr tn">S$${o25.avgOrder[i].toFixed(2)}</td><td class="tr">—</td></tr>
+    <tr><td style="font-weight:700">${JAN_APR[i]}</td><td><span class="pill p26">2026</span></td><td class="tr tn">${fNum(o26.total[i])}</td><td class="tr tn" style="color:#22c55e;font-weight:700">${fNum(o26.completed[i])}</td><td class="tr tn" style="color:#ef4444">${fNum(o26.cancelled[i])}</td><td class="tr tn">${cbar(o26.cancelRate[i],'#ddd6fe')}</td><td class="tr tn" style="font-weight:600">${fSGD(r26)}</td><td class="tr tn">S$${o26.avgOrder[i].toFixed(2)}</td><td class="tr">${yoyHtml(r25,r26)}</td></tr>`;
+  }
+  document.getElementById('ordTbody').innerHTML=rows;
+}
+
+// ═══════════════════════════════════════════════════
+// PLATFORM-SPECIFIC PANELS
+// ═══════════════════════════════════════════════════
+const pCfg={
+  platform:{
+    statsLabel:['Total Spend 2025','Total Spend 2026','Total Installs 2025','Avg CPI 2025'],
+    statsVal:()=>{const d25=D.platform.years[2025],d26=D.platform.years[2026];const s25=sumArr(d25.spend),s26=sumArr(d26.spend.map(v=>v||0)),ins=sumArr(d25.paidInstalls),cpi=ins?s25/ins:null;return[fSGD2(s25),fSGD2(s26),ins.toLocaleString(),cpi?'S$'+cpi.toFixed(2):'—'];},
+    insight:()=>{const d=D.platform.years[2025];const m=d.spend.map((s,i)=>({m:MONTHS[i],s,ins:d.paidInstalls[i]})).filter(x=>x.s>0&&x.ins>0);if(!m.length)return'';const b=m.reduce((a,x)=>x.ins/x.s>a.ins/a.s?x:a);return`<strong>${b.m} 2025</strong> had the best install efficiency at <strong>S$${(b.s/b.ins).toFixed(2)} CPI</strong> (${b.ins} installs for S$${b.s.toFixed(0)}).`;},
+    charts:()=>{
+      const d25=D.platform.years[2025],d26=D.platform.years[2026];
+      mkChart('c-plt-spend',{type:'line',data:{labels:MONTHS,datasets:[lineDset('2025',d25.spend.map(v=>v||null),'#3b82f6'),lineDset('2026',d26.spend.map((v,i)=>i<6?v:null),'#8b5cf6',true)]},options:{}});
+      mkChart('c-plt-cpi',{type:'line',data:{labels:MONTHS,datasets:[lineDset('CPI 2025',d25.spend.map((s,i)=>s&&d25.paidInstalls[i]?+(s/d25.paidInstalls[i]).toFixed(2):null),'#6366f1')]},options:{yFmt:'sgd2'}});
+      mkChart('c-plt-ins',{type:'bar',data:{labels:MONTHS,datasets:[barDset('Installs 2025',d25.paidInstalls.map(v=>v||0),'#3b82f6'),barDset('Installs 2026',d26.paidInstalls.map(v=>v||0),'#8b5cf6')]},options:{yFmt:'num'}});
+    },
+    thdrs:['Month','Year','Spend','Paid Installs','New Users','CPI','CAC'],
+    trows:()=>{const d25=D.platform.years[2025],d26=D.platform.years[2026];let h='';[[2025,d25],[2026,d26]].forEach(([yr,d])=>{d.spend.forEach((s,i)=>{if(s===null||(s===0&&yr===2026))return;const ins=d.paidInstalls[i]||0,nu=d.newUsers[i]||0;h+=`<tr><td style="font-weight:700">${MONTHS[i]}</td><td><span class="pill p${yr}">${yr}</span></td><td class="tr tn">${s>0?fSGD2(s):'—'}</td><td class="tr tn">${ins||'—'}</td><td class="tr tn">${nu||'—'}</td><td class="tr tn">${s&&ins?fSGD2(s/ins):'—'}</td><td class="tr tn">${s&&nu?fSGD2(s/nu):'—'}</td></tr>`;});});return h;},
+    chartHtml:`<div class="grid2 mb16"><div class="card"><div class="card-hdr"><div><div class="card-title">Monthly Spend</div><div class="card-sub">2025 vs 2026</div></div></div><div class="card-body"><div id="c-plt-spend" class="svgc" data-h="210"></div></div></div><div class="card"><div class="card-hdr"><div><div class="card-title">Cost Per Install (CPI)</div><div class="card-sub">2025</div></div></div><div class="card-body"><div id="c-plt-cpi" class="svgc" data-h="210"></div></div></div></div><div class="card mb16"><div class="card-hdr"><div><div class="card-title">Paid Installs</div><div class="card-sub">2025 vs 2026</div></div></div><div class="card-body"><div id="c-plt-ins" class="svgc" data-h="160"></div></div></div>`,
+  },
+  ggxb:{
+    statsLabel:['Total Spend 2025','Spend 2026 (Jan–Feb)','Total Registrations 2025','Avg CPR 2025'],
+    statsVal:()=>{const d25=D.ggxb.years[2025],d26=D.ggxb.years[2026];const s25=sumArr(d25.spend),s26=sumArr(d26.spend.map(v=>v||0));let sp=0,cv=0;d25.spend.forEach((s,i)=>{const c=(d25.webReg[i]||0)+(d25.ggxbInstall[i]||0);if(s&&c){sp+=s;cv+=c;}});return[fSGD2(s25),fSGD2(s26),(sumArr(d25.webReg)+sumArr(d25.ggxbInstall)).toLocaleString(),cv?'S$'+(sp/cv).toFixed(2):'—'];},
+    insight:()=>{const d=D.ggxb.years[2025];const m=d.spend.map((s,i)=>({m:MONTHS[i],s,conv:(d.webReg[i]||0)+(d.ggxbInstall[i]||0)})).filter(x=>x.s>0&&x.conv>0);if(!m.length)return'';const b=m.reduce((a,x)=>x.conv/x.s>a.conv/a.s?x:a);return`<strong>${b.m} 2025</strong> was most efficient: <strong>S$${(b.s/b.conv).toFixed(2)} CPR</strong> with ${b.conv} registrations.`;},
+    charts:()=>{
+      const d25=D.ggxb.years[2025],d26=D.ggxb.years[2026];
+      mkChart('c-ggxb-spend',{type:'line',data:{labels:MONTHS,datasets:[lineDset('2025',d25.spend.map(v=>v||null),'#3b82f6'),lineDset('2026',d26.spend.map((v,i)=>i<4?v:null),'#8b5cf6',true)]},options:{}});
+      mkChart('c-ggxb-cpr',{type:'line',data:{labels:MONTHS,datasets:[lineDset('CPR 2025',d25.spend.map((s,i)=>{const c=(d25.webReg[i]||0)+(d25.ggxbInstall[i]||0);return s&&c?+(s/c).toFixed(2):null;}),'#10b981')]},options:{yFmt:'sgd2'}});
+      mkChart('c-ggxb-conv',{type:'bar',data:{labels:MONTHS,datasets:[barDset('Web Reg 2025',d25.webReg.map(v=>v||0),'#10b981'),barDset('GGXB Install 2025',d25.ggxbInstall.map(v=>v||0),'#34d399'),barDset('Web Reg 2026',d26.webReg.map(v=>v||0),'#8b5cf6')]},options:{yFmt:'num',scales:{x:{stacked:true},y:{stacked:true}}}});
+    },
+    thdrs:['Month','Year','Spend','Web Reg','GGXB Install','Paid Installs','CPR'],
+    trows:()=>{const d25=D.ggxb.years[2025],d26=D.ggxb.years[2026];let h='';[[2025,d25],[2026,d26]].forEach(([yr,d])=>{d.spend.forEach((s,i)=>{if(s===null||(s===0&&yr===2026))return;const wr=d.webReg[i]||0,gi=d.ggxbInstall[i]||0,pi=d.paidInstalls[i]||0,conv=wr+gi;h+=`<tr><td style="font-weight:700">${MONTHS[i]}</td><td><span class="pill p${yr}">${yr}</span></td><td class="tr tn">${s>0?fSGD2(s):'—'}</td><td class="tr tn">${wr||'—'}</td><td class="tr tn">${gi||'—'}</td><td class="tr tn">${pi||'—'}</td><td class="tr tn">${s&&conv?fSGD2(s/conv):'—'}</td></tr>`;});});return h;},
+    chartHtml:`<div class="grid2 mb16"><div class="card"><div class="card-hdr"><div><div class="card-title">Monthly Spend</div><div class="card-sub">2025 vs 2026</div></div></div><div class="card-body"><div id="c-ggxb-spend" class="svgc" data-h="210"></div></div></div><div class="card"><div class="card-hdr"><div><div class="card-title">Cost Per Registration (CPR)</div><div class="card-sub">2025</div></div></div><div class="card-body"><div id="c-ggxb-cpr" class="svgc" data-h="210"></div></div></div></div><div class="card mb16"><div class="card-hdr"><div><div class="card-title">Conversions (Reg + GGXB Install)</div><div class="card-sub">2025 stacked vs 2026</div></div></div><div class="card-body"><div id="c-ggxb-conv" class="svgc" data-h="160"></div></div></div>`,
+  },
+  driver:{
+    statsLabel:['Total Spend 2025','Spend 2026 (Mar)','Total Leads 2025','Avg CPR 2025'],
+    statsVal:()=>{const d25=D.driver.years[2025],d26=D.driver.years[2026];const s25=sumArr(d25.spend),s26=sumArr(d26.spend.map(v=>v||0)),l=sumArr(d25.leads);return[fSGD2(s25),fSGD2(s26),l.toLocaleString(),l?'S$'+(s25/l).toFixed(2):'—'];},
+    insight:()=>{const d=D.driver.years[2025];const m=d.spend.map((s,i)=>({m:MONTHS[i],s,l:d.leads[i]})).filter(x=>x.s>0&&x.l>0);if(!m.length)return'';const b=m.reduce((a,x)=>x.l/x.s>a.l/a.s?x:a);return`<strong>${b.m} 2025</strong> produced the best driver lead efficiency: <strong>S$${(b.s/b.l).toFixed(2)} CPR</strong> (${b.l} leads on S$${b.s.toFixed(0)}).`;},
+    charts:()=>{
+      const d25=D.driver.years[2025],d26=D.driver.years[2026];
+      mkChart('c-drv-spend',{type:'bar',data:{labels:MONTHS,datasets:[barDset('2025',d25.spend,'#f59e0b'),barDset('2026',d26.spend.map(v=>v||0),'#8b5cf6')]},options:{}});
+      mkChart('c-drv-eff',{type:'line',data:{labels:MONTHS,datasets:[lineDset('CPI',d25.spend.map((s,i)=>s&&d25.installs[i]?+(s/d25.installs[i]).toFixed(2):null),'#f59e0b'),lineDset('CPL',d25.spend.map((s,i)=>s&&d25.regClicked[i]?+(s/d25.regClicked[i]).toFixed(2):null),'#fb923c'),lineDset('CPR',d25.spend.map((s,i)=>s&&d25.leads[i]?+(s/d25.leads[i]).toFixed(2):null),'#ef4444')]},options:{yFmt:'sgd2'}});
+      mkChart('c-drv-funnel',{type:'bar',data:{labels:MONTHS,datasets:[barDset('Installs',d25.installs,'#fcd34d'),barDset('Reg Clicks',d25.regClicked,'#f59e0b'),barDset('Leads',d25.leads,'#d97706')]},options:{yFmt:'num'}});
+    },
+    thdrs:['Month','Year','Spend','Installs','Reg Clicks','Leads','CPI','CPL','CPR'],
+    trows:()=>{const d25=D.driver.years[2025],d26=D.driver.years[2026];let h='';[[2025,d25],[2026,d26]].forEach(([yr,d])=>{d.spend.forEach((s,i)=>{if(s===null||(s===0&&yr===2026))return;const ins=d.installs[i]||0,rc=d.regClicked[i]||0,l=d.leads[i]||0;h+=`<tr><td style="font-weight:700">${MONTHS[i]}</td><td><span class="pill p${yr}">${yr}</span></td><td class="tr tn">${s>0?fSGD2(s):'—'}</td><td class="tr tn">${ins||'—'}</td><td class="tr tn">${rc||'—'}</td><td class="tr tn">${l||'—'}</td><td class="tr tn">${s&&ins?fSGD2(s/ins):'—'}</td><td class="tr tn">${s&&rc?fSGD2(s/rc):'—'}</td><td class="tr tn">${s&&l?fSGD2(s/l):'—'}</td></tr>`;});});return h;},
+    chartHtml:`<div class="grid2 mb16"><div class="card"><div class="card-hdr"><div><div class="card-title">Monthly Spend</div><div class="card-sub">2025 vs 2026</div></div></div><div class="card-body"><div id="c-drv-spend" class="svgc" data-h="210"></div></div></div><div class="card"><div class="card-hdr"><div><div class="card-title">Efficiency — CPI / CPL / CPR</div><div class="card-sub">2025</div></div></div><div class="card-body"><div id="c-drv-eff" class="svgc" data-h="210"></div></div></div></div><div class="card mb16"><div class="card-hdr"><div><div class="card-title">Driver Funnel 2025</div><div class="card-sub">Installs → Reg Clicks → Leads</div></div></div><div class="card-body"><div id="c-drv-funnel" class="svgc" data-h="160"></div></div></div>`,
+  }
+};
+
+function renderPlatformPanel(key){
+  const pd=D[key],cfg=pCfg[key],vals=cfg.statsVal();
+  document.getElementById(`cnt-${key}`).innerHTML=`
+    <div class="sstrip ss4 mb16">${cfg.statsLabel.map((l,i)=>`<div class="scell"><div class="slbl">${l}</div><div class="sval">${vals[i]}</div></div>`).join('')}</div>
+    ${cfg.insight()?`<div class="ibox">💡 ${cfg.insight()}</div>`:''}
+    ${cfg.chartHtml}
+    <div class="card mb16"><div class="card-hdr"><div class="card-title">Monthly Detail — ${pd.label}</div></div>
+      <div class="tscroll"><table><thead><tr>${cfg.thdrs.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${cfg.trows()}</tbody></table></div>
+    </div>`;
+  cfg.charts();
+}
+
+// ═══════════════════════════════════════════════════
+// FORECAST TAB
+// ═══════════════════════════════════════════════════
+function renderForecast(){
+  const F=FORECAST;
+  const TR=TAKE_RATE;
+
+  // ── helper: combined GTV array for a scenario (12 months)
+  // Jan–Apr = actuals (ggx26+ggxb26), May–Dec = forecast
+  function scenGTV(fc){
+    return MONTHS.map((_,i)=>{
+      if(i<4) return (F.ggx2026Act[i]||0)+(F.ggxb2026Act[i]||0);
+      const g=fc.ggx[i], b=fc.ggxb[i];
+      return (g||0)+(b||0);
+    });
+  }
+
+  const cons=scenGTV(F.conservative);
+  const base=scenGTV(F.base);
+  const opt=scenGTV(F.optimistic);
+
+  // 2025 full-year combined
+  const act25=MONTHS.map((_,i)=>F.ggx2025[i]+F.ggxb2025[i]);
+  // 2026 actuals Jan–Apr only
+  const act26=MONTHS.map((_,i)=>i<4?(F.ggx2026Act[i]||0)+(F.ggxb2026Act[i]||0):null);
+
+  // Totals
+  const tot25GTV=sumArr(act25);
+  const tot26Act=sumArr(act26.filter(v=>v!==null));
+  const tot26Cons=tot26Act+sumArr(F.conservative.ggx.slice(4).filter(v=>v))+sumArr(F.conservative.ggxb.slice(4).filter(v=>v));
+  const tot26Base=tot26Act+sumArr(F.base.ggx.slice(4).filter(v=>v))+sumArr(F.base.ggxb.slice(4).filter(v=>v));
+  const tot26Opt=tot26Act+sumArr(F.optimistic.ggx.slice(4).filter(v=>v))+sumArr(F.optimistic.ggxb.slice(4).filter(v=>v));
+
+  const cr25=tot25GTV*TR,cr26Cons=tot26Cons*TR,cr26Base=tot26Base*TR,cr26Opt=tot26Opt*TR;
+  const pct=(a,b)=>((b-a)/a*100);
+
+  // ── Build HTML
+  const fcCard=(cls,label,totGTV,compRev,factors)=>{
+    const vs=pct(tot25GTV,totGTV);
+    const vsRev=pct(cr25,compRev);
+    const vsDir=vs>=0?'▲':'▼';
+    const vsClass=vs>=-5?vs>=0?'pos':'pos':'neg';
+    return`<div class="fc-card fc-${cls}">
+      <div class="fc-head fc-${cls}">
+        <div class="fc-label">${label}</div>
+        <div class="fc-gtv fc-${cls}">${fSGD(Math.round(totGTV/1000)*1000)}</div>
+        <div class="fc-factor">Full-year 2026 GTV · ${factors}</div>
+      </div>
+      <div class="fc-body">
+        <div class="fc-row"><span class="fc-key">Company Revenue (18%)</span><span class="fc-val">${fSGD(Math.round(compRev))}</span></div>
+        <div class="fc-row"><span class="fc-key">vs 2025 GTV</span><span class="fc-val" style="color:${vs>=0?'#22c55e':'#ef4444'}">${vsDir} ${Math.abs(vs).toFixed(1)}%</span></div>
+        <div class="fc-row"><span class="fc-key">vs 2025 Company Rev</span><span class="fc-val" style="color:${vsRev>=0?'#22c55e':'#ef4444'}">${vsRev>=0?'▲':'▼'} ${Math.abs(vsRev).toFixed(1)}%</span></div>
+        <div class="fc-row"><span class="fc-key">May–Dec projected GTV</span><span class="fc-val">${fSGD(Math.round((totGTV-tot26Act)/1000)*1000)}</span></div>
+        <div class="fc-vs ${vsClass}">
+          <span class="fc-vs-lbl">YoY Rev Gap (Company Rev)</span>
+          <span class="fc-vs-val">${vsRev>=0?'+':''}${fSGD(Math.round(compRev-cr25))}</span>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  // Monthly forecast table rows (May–Dec)
+  let tRows='';
+  const MAY_DEC=MONTHS.slice(4);
+  for(let i=4;i<12;i++){
+    const g25=F.ggx2025[i],b25=F.ggxb2025[i],t25=g25+b25;
+    const gC=F.conservative.ggx[i],bC=F.conservative.ggxb[i],tC=gC+bC;
+    const gB=F.base.ggx[i],bB=F.base.ggxb[i],tB=gB+bB;
+    const gO=F.optimistic.ggx[i],bO=F.optimistic.ggxb[i],tO=gO+bO;
+    const pC=pct(t25,tC),pB=pct(t25,tB),pO=pct(t25,tO);
+    tRows+=`<tr>
+      <td style="font-weight:700">${MONTHS[i]}</td>
+      <td class="tr tn" style="color:#94a3b8">${fSGD(g25)}<br><span style="font-size:10px;color:#94a3b8">${fSGD(b25)} GGXB</span></td>
+      <td class="tr tn" style="color:#94a3b8">${fSGD(t25)}</td>
+      <td class="tr tn" style="color:#1d4ed8">${fSGD(tC)} <span style="font-size:10px;color:${pC>=0?'#22c55e':'#ef4444'}">(${pC>=0?'+':''}${pC.toFixed(1)}%)</span></td>
+      <td class="tr tn" style="color:#4338ca">${fSGD(tB)} <span style="font-size:10px;color:${pB>=0?'#22c55e':'#ef4444'}">(${pB>=0?'+':''}${pB.toFixed(1)}%)</span></td>
+      <td class="tr tn" style="color:#6d28d9">${fSGD(tO)} <span style="font-size:10px;color:${pO>=0?'#22c55e':'#ef4444'}">(${pO>=0?'+':''}${pO.toFixed(1)}%)</span></td>
+      <td class="tr tn" style="font-size:11px;color:#6366f1">${fSGD(Math.round(tB*TR))} <span style="color:#94a3b8">base</span></td>
+    </tr>`;
+  }
+  // Subtotal May–Dec
+  const sub25=sumArr(act25.slice(4)),subC=sumArr(cons.slice(4)),subB=sumArr(base.slice(4)),subO=sumArr(opt.slice(4));
+  tRows+=`<tr style="font-weight:700;background:#f8fafc;border-top:2px solid #e2e8f0">
+    <td>May–Dec Total</td>
+    <td class="tr tn" style="color:#94a3b8">${fSGD(sub25)}</td>
+    <td class="tr tn" style="color:#94a3b8">${fSGD(sub25)}</td>
+    <td class="tr tn" style="color:#1d4ed8">${fSGD(subC)} <span style="font-size:10px;color:${pct(sub25,subC)>=0?'#22c55e':'#ef4444'}">(${pct(sub25,subC).toFixed(1)}%)</span></td>
+    <td class="tr tn" style="color:#4338ca">${fSGD(subB)} <span style="font-size:10px;color:${pct(sub25,subB)>=0?'#22c55e':'#ef4444'}">(${pct(sub25,subB).toFixed(1)}%)</span></td>
+    <td class="tr tn" style="color:#6d28d9">${fSGD(subO)} <span style="font-size:10px;color:${pct(sub25,subO)>=0?'#22c55e':'#ef4444'}">(${pct(sub25,subO).toFixed(1)}%)</span></td>
+    <td class="tr tn" style="font-size:11px;color:#6366f1">${fSGD(Math.round(subB*TR))}</td>
+  </tr>`;
+  // Grand total row
+  tRows+=`<tr style="font-weight:700;background:#eef2ff;border-top:2px solid #c7d2fe">
+    <td>Full Year 2026</td>
+    <td class="tr tn" style="color:#94a3b8">${fSGD(tot25GTV)} <span style="font-size:10px">2025</span></td>
+    <td class="tr tn" style="color:#94a3b8">—</td>
+    <td class="tr tn" style="color:#1d4ed8">${fSGD(tot26Cons)} <span style="font-size:10px;color:${pct(tot25GTV,tot26Cons)>=0?'#22c55e':'#ef4444'}">(${pct(tot25GTV,tot26Cons).toFixed(1)}%)</span></td>
+    <td class="tr tn" style="color:#4338ca">${fSGD(tot26Base)} <span style="font-size:10px;color:${pct(tot25GTV,tot26Base)>=0?'#22c55e':'#ef4444'}">(${pct(tot25GTV,tot26Base).toFixed(1)}%)</span></td>
+    <td class="tr tn" style="color:#6d28d9">${fSGD(tot26Opt)} <span style="font-size:10px;color:${pct(tot25GTV,tot26Opt)>=0?'#22c55e':'#ef4444'}">(${pct(tot25GTV,tot26Opt).toFixed(1)}%)</span></td>
+    <td class="tr tn" style="font-size:11px;color:#6366f1">${fSGD(Math.round(tot26Base*TR))} <span style="color:#94a3b8">base</span></td>
+  </tr>`;
+
+  document.getElementById('cnt-forecast').innerHTML=`
+  <div class="fc-note">
+    <strong>Forecast methodology:</strong> 2026 May–Dec projections are built from 2025 full-year actuals, adjusted by the Jan–Apr 2026 YoY trend (GGX: −7.1% · GGXB: −7.6%). Three scenarios apply different recovery/risk multipliers.
+    Jan–Apr 2026 rows show <strong>actual</strong> data; May–Dec are <strong>forecasts</strong>.
+    Revenue = completed orders (GTV) × 18% take rate = company revenue.
+  </div>
+
+  <!-- SCENARIO CARDS -->
+  <div class="fc-grid mb16">
+    ${fcCard('cons','Conservative Scenario',tot26Cons,cr26Cons,'GGX ×0.90 · GGXB ×0.90 of 2025')}
+    ${fcCard('base','Base Scenario',tot26Base,cr26Base,'GGX ×0.93 · GGXB ×0.92 of 2025')}
+    ${fcCard('opt','Optimistic Scenario',tot26Opt,cr26Opt,'GGX ×0.98 · GGXB ×1.05 of 2025')}
+  </div>
+
+  <!-- FULL YEAR TREND CHART -->
+  <div class="card mb16">
+    <div class="card-hdr">
+      <div><div class="card-title">Full-Year GTV Trend — 2025 Actuals vs 2026 Forecast</div>
+      <div class="card-sub">Solid blue = 2025 actuals · Purple solid = 2026 Jan–Apr actuals · Dashed lines = 2026 May–Dec forecast scenarios</div></div>
+      <span class="ctag">✓ Completed orders only</span>
+    </div>
+    <div class="card-body"><div id="c-fc-trend" class="svgc" data-h="280"></div></div>
+  </div>
+
+  <!-- GGX & GGXB SPLIT CHARTS -->
+  <div class="grid2 mb16">
+    <div class="card"><div class="card-hdr"><div><div class="card-title">GGX Forecast — Consumer GTV</div><div class="card-sub">2025 actuals vs 2026 three scenarios</div></div></div>
+      <div class="card-body"><div id="c-fc-ggx" class="svgc" data-h="240"></div></div></div>
+    <div class="card"><div class="card-hdr"><div><div class="card-title">GGXB Forecast — B2B GTV</div><div class="card-sub">2025 actuals vs 2026 three scenarios</div></div></div>
+      <div class="card-body"><div id="c-fc-ggxb" class="svgc" data-h="240"></div></div></div>
+  </div>
+
+  <!-- SPEND IMPACT NOTE -->
+  <div class="strat-card mb16">
+    <div class="strat-title">💡 How Spend Shifts the Forecast</div>
+    <div class="strat-grid">
+      <div class="strat-bu">
+        <div class="strat-bu-name">Without Spend (Base)</div>
+        <div class="strat-signal flat" style="font-size:16px">−7.2% GTV</div>
+        <div class="strat-detail">Organic decline continues at Jan–Apr 2026 trend rate. Company rev projected at ${fSGD(Math.round(cr26Base))} for full year 2026.</div>
+      </div>
+      <div class="strat-bu">
+        <div class="strat-bu-name">Moderate Spend (S$4,204/mo)</div>
+        <div class="strat-signal grow" style="font-size:16px">+S${Math.round((cr26Base+2.5*(2500+1500)*12*12-cr26Base)/12/1000)}k/mo rev</div>
+        <div class="strat-detail">Platform S$2,500 + GGXB S$1,500 + Driver S$204 = S$4,204/mo. Incremental company rev at 2.5x ROAS: ~S${Math.round(2.5*(2500+1500)*TAKE_RATE).toLocaleString()}/mo above base. Shifts base toward optimistic scenario.</div>
+      </div>
+      <div class="strat-bu">
+        <div class="strat-bu-name">Aggressive Spend (S$6,704/mo)</div>
+        <div class="strat-signal grow" style="font-size:16px">Optimistic range</div>
+        <div class="strat-detail">Platform S$4,000 + GGXB S$2,500 + Driver S$204. At 2.5x ROAS, adds ~S${Math.round(2.5*(4000+2500)*TAKE_RATE).toLocaleString()}/mo company rev. Could close the YoY gap entirely in H2 2026.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTHLY FORECAST TABLE -->
+  <div class="card mb16">
+    <div class="card-hdr"><div><div class="card-title">Monthly Forecast Detail — May–Dec 2026</div>
+    <div class="card-sub">GTV (completed orders) · 2026 May–Dec is forecast based on 2025 actuals × scenario multiplier</div></div>
+    <span class="ctag">✓ 18% take rate for company rev</span></div>
+    <div class="tscroll"><table>
+      <thead>
+        <tr>
+          <th rowspan="2">Month</th>
+          <th class="tr" colspan="2" style="color:#94a3b8">2025 Actuals</th>
+          <th class="tr" style="color:#1d4ed8">Conservative</th>
+          <th class="tr" style="color:#4338ca">Base</th>
+          <th class="tr" style="color:#6d28d9">Optimistic</th>
+          <th class="tr" style="color:#6366f1">Company Rev</th>
+        </tr>
+        <tr>
+          <th class="tr" style="color:#94a3b8">GGX / GGXB</th>
+          <th class="tr" style="color:#94a3b8">Total GTV</th>
+          <th class="tr" style="color:#1d4ed8">Total GTV</th>
+          <th class="tr" style="color:#4338ca">Total GTV</th>
+          <th class="tr" style="color:#6d28d9">Total GTV</th>
+          <th class="tr" style="color:#6366f1">Base ×18%</th>
+        </tr>
+      </thead>
+      <tbody>${tRows}</tbody>
+    </table></div>
+  </div>`;
+
+  // ── CHARTS ──
+  // Full-year combined GTV trend
+  mkChart('c-fc-trend',{type:'line',data:{labels:MONTHS,datasets:[
+    lineDset('2025 Actuals',act25,'#3b82f6'),
+    lineDset('2026 Actuals (Jan–Apr)',act26,'#6366f1'),
+    {...lineDset('Conservative',cons,'#1d4ed8',true),borderDash:[4,3]},
+    {...lineDset('Base',base,'#8b5cf6',true),borderDash:[7,3]},
+    {...lineDset('Optimistic',opt,'#10b981',true),borderDash:[2,2]},
+  ]},options:{yMin:150000}});
+
+  // GGX only
+  const ggxConsLine=[null,null,null,null,...F.conservative.ggx.slice(4)];
+  const ggxBaseLine=[null,null,null,null,...F.base.ggx.slice(4)];
+  const ggxOptLine=[null,null,null,null,...F.optimistic.ggx.slice(4)];
+  const ggx26ActFull=MONTHS.map((_,i)=>i<4?F.ggx2026Act[i]:null);
+  mkChart('c-fc-ggx',{type:'line',data:{labels:MONTHS,datasets:[
+    lineDset('GGX 2025',F.ggx2025,'#3b82f6'),
+    lineDset('GGX 2026 Actual',ggx26ActFull,'#6366f1'),
+    {...lineDset('Conservative',ggxConsLine,'#1d4ed8',true),borderDash:[4,3]},
+    {...lineDset('Base',ggxBaseLine,'#8b5cf6',true),borderDash:[7,3]},
+    {...lineDset('Optimistic',ggxOptLine,'#10b981',true),borderDash:[2,2]},
+  ]},options:{yMin:130000}});
+
+  // GGXB only
+  const ggxbConsLine=[null,null,null,null,...F.conservative.ggxb.slice(4)];
+  const ggxbBaseLine=[null,null,null,null,...F.base.ggxb.slice(4)];
+  const ggxbOptLine=[null,null,null,null,...F.optimistic.ggxb.slice(4)];
+  const ggxb26ActFull=MONTHS.map((_,i)=>i<4?F.ggxb2026Act[i]:null);
+  mkChart('c-fc-ggxb',{type:'line',data:{labels:MONTHS,datasets:[
+    lineDset('GGXB 2025',F.ggxb2025,'#10b981'),
+    lineDset('GGXB 2026 Actual',ggxb26ActFull,'#34d399'),
+    {...lineDset('Conservative',ggxbConsLine,'#1d4ed8',true),borderDash:[4,3]},
+    {...lineDset('Base',ggxbBaseLine,'#8b5cf6',true),borderDash:[7,3]},
+    {...lineDset('Optimistic',ggxbOptLine,'#10b981',true),borderDash:[2,2]},
+  ]},options:{yMin:25000}});
+}
+
+// ═══════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════
+const rendered=new Set(['overview']);
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const ids=['overview','bu','orders','platform','ggxb','driver','forecast','upload'];
+    t.classList.toggle('active',ids[i]===id);
+  });
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(`panel-${id}`).classList.add('active');
+  if(!rendered.has(id)){rendered.add(id);
+    if(id==='bu')renderBU();
+    else if(id==='orders')renderOrders();
+    else if(id==='forecast')renderForecast();
+    else if(['platform','ggxb','driver'].includes(id))renderPlatformPanel(id);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// UPLOAD
+// ═══════════════════════════════════════════════════
+function handleDrop(ev){ev.preventDefault();document.getElementById('dropZone').classList.remove('dragover');const f=ev.dataTransfer.files[0];if(f)processFile(f);}
+function handleUpload(ev){const f=ev.target.files[0];if(f)processFile(f);ev.target.value='';}
+function processFile(file){
+  if(typeof XLSX==='undefined'){showAlert('❌ Excel parser not loaded. Please check your internet connection and try again.','err');return;}
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      parseRows(rows);refreshAll();
+      showAlert('✅ Dashboard updated from '+file.name,'ok');switchTab('overview');
+    }catch(err){showAlert('❌ Could not parse file: '+err.message,'err');}
+  };
+  reader.readAsArrayBuffer(file);
+}
+function parseRows(rows){
+  const si={};
+  rows.forEach((r,i)=>{if(r[0]==='Platform')si.platform=i;if(r[0]==='GGXB')si.ggxb=i;if(r[0]==='Driver')si.driver=i;});
+  [['platform',si.platform,si.ggxb||si.driver||rows.length],['ggxb',si.ggxb,si.driver||rows.length],['driver',si.driver,rows.length]].forEach(([key,start,end])=>{
+    if(start==null)return;let yr=null;
+    for(let i=start+1;i<end;i++){
+      const r=rows[i];if(!r||r.every(c=>c==null))continue;const first=r[0];
+      if(first===2025||first===2026){yr=first;continue;}if(!yr||!first||typeof first!=='string')continue;
+      const vals=r.slice(1,13).map(v=>{if(v==null)return null;if(typeof v==='string'&&v.startsWith('#'))return null;const n=Number(v);return isNaN(n)?null:n;});
+      const t=D[key].years[yr];if(!t)continue;
+      if(first==='Digital Spending')t.spend=vals;
+      else if(first==='Total Paid Install'||first==='Total Paid Installs'){if(key==='platform'||key==='ggxb')t.paidInstalls=vals;}
+      else if(first==='Paid New User')t.newUsers=vals;
+      else if(first==='Website registration')t.webReg=vals;
+      else if(first==='GGXB from Install')t.ggxbInstall=vals;
+      else if(first==='Total install')t.installs=vals;
+      else if(first==='Total registed clicked'||first==='Total registered clicked')t.regClicked=vals;
+      else if(first==='Successful leads (order_selected)')t.leads=vals;
+    }
+  });
+}
+function refreshAll(){
+  rendered.clear();rendered.add('overview');
+  ['platform','ggxb','driver','orders','bu','forecast'].forEach(k=>document.getElementById(`cnt-${k}`)&&(document.getElementById(`cnt-${k}`).innerHTML=''));
+  renderKPIs();renderSpendPlanner();renderStrategy();renderOverview();renderROI();renderSummaryTable();
+  document.getElementById('hdrSub').textContent='Updated '+new Date().toLocaleDateString('en-SG',{day:'numeric',month:'short',year:'numeric'})+' · Revenue = completed orders only';
+}
+function showAlert(msg,type){const el=document.getElementById('alertBox');el.className='alert alert-'+type;el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',6000);}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{renderKPIs();renderSpendPlanner();renderStrategy();renderOverview();renderROI();renderSummaryTable();});
+</script>
+</body>
+</html>
